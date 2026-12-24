@@ -5,16 +5,19 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
-from urllib.parse import urlsplit
+import re
+from urllib.parse import parse_qs, urlsplit
 
 from . import __version__
 from .data import activity, analytics, overview, units, zones
 from .planner import ValidationError, build_plan
 from .scenarios import compare_scenarios, list_scenarios
+from .store import SimulationStore, StoreError
 
 WEB_ROOT = Path(__file__).resolve().parent.parent / "web"
 MAX_BODY_BYTES = 16_384
-POST_ENDPOINTS = frozenset({"/api/plan", "/api/scenarios/compare"})
+POST_ENDPOINTS = frozenset({"/api/plan", "/api/scenarios/compare", "/api/simulation-runs"})
+_RUN_ID_PATTERN = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
@@ -24,7 +27,7 @@ STATIC_FILES = {
 }
 
 
-def dispatch(method, path, payload=None):
+def dispatch(method, path, payload=None, *, store=None, query=""):
     """Return ``(status_code, content_type, body)`` for an API request."""
     if method == "GET":
         if path == "/api/health":
@@ -38,6 +41,26 @@ def dispatch(method, path, payload=None):
             return HTTPStatus.OK, "application/json", analytics()
         if path == "/api/scenarios":
             return HTTPStatus.OK, "application/json", {"scenarios": list_scenarios(), "mode": "SIMULATION"}
+        if path == "/api/simulation-runs":
+            params = parse_qs(query, keep_blank_values=True)
+            if set(params) - {"limit", "offset"} or any(len(values) != 1 for values in params.values()):
+                return HTTPStatus.BAD_REQUEST, "application/json", {"error": "Only one limit and offset parameter are supported."}
+            try:
+                limit = int(params.get("limit", ["20"])[0])
+                offset = int(params.get("offset", ["0"])[0])
+                return HTTPStatus.OK, "application/json", (store or SimulationStore()).list_runs(limit, offset)
+            except (ValueError, TypeError) as exc:
+                return HTTPStatus.BAD_REQUEST, "application/json", {"error": str(exc)}
+        if path.startswith("/api/simulation-runs/"):
+            run_id = path.removeprefix("/api/simulation-runs/")
+            if not _RUN_ID_PATTERN.fullmatch(run_id):
+                return HTTPStatus.NOT_FOUND, "application/json", {"error": "Saved simulation run not found."}
+            record = (store or SimulationStore()).get_run(run_id)
+            if record is None:
+                return HTTPStatus.NOT_FOUND, "application/json", {"error": "Saved simulation run not found."}
+            return HTTPStatus.OK, "application/json", {"run": record}
+        if path == "/api/audit/verify":
+            return HTTPStatus.OK, "application/json", (store or SimulationStore()).verify_chain()
         if path == "/api/zones":
             return HTTPStatus.OK, "application/json", {"zones": zones()}
         if path == "/api/units":
@@ -50,14 +73,35 @@ def dispatch(method, path, payload=None):
                 return HTTPStatus.OK, "application/json", build_plan(payload)
             if path == "/api/scenarios/compare":
                 return HTTPStatus.OK, "application/json", compare_scenarios(payload)
-        except ValidationError as exc:
+            if path == "/api/simulation-runs":
+                if not isinstance(payload, dict):
+                    raise ValidationError("Request body must be a JSON object.")
+                allowed = {"kind", "title", "parameters"}
+                unexpected = set(payload) - allowed
+                if unexpected:
+                    raise ValidationError("Unsupported field(s): " + ", ".join(sorted(unexpected)))
+                kind = payload.get("kind")
+                parameters = payload.get("parameters", {})
+                if kind not in {"plan", "comparison"}:
+                    raise ValidationError("kind must be plan or comparison.")
+                if not isinstance(parameters, dict):
+                    raise ValidationError("parameters must be a JSON object.")
+                result = build_plan(parameters) if kind == "plan" else compare_scenarios(parameters)
+                title = payload.get("title")
+                if title is None:
+                    title = "Saved plan" if kind == "plan" else "Saved comparison"
+                saved = (store or SimulationStore()).save_run(kind, title, parameters, result)
+                return HTTPStatus.CREATED, "application/json", {"run": saved}
+        except (ValidationError, ValueError) as exc:
             return HTTPStatus.BAD_REQUEST, "application/json", {"error": str(exc)}
+        except StoreError:
+            return HTTPStatus.SERVICE_UNAVAILABLE, "application/json", {"error": "Local simulation workspace is unavailable."}
     return HTTPStatus.NOT_FOUND, "application/json", {"error": "Endpoint not found."}
 
 
 def make_handler():
     class DriveHandler(BaseHTTPRequestHandler):
-        server_version = "DRIVE/1.1"
+        server_version = "DRIVE/1.2"
         sys_version = ""
 
         def log_message(self, _format, *_args):
@@ -83,9 +127,10 @@ def make_handler():
             self.wfile.write(encoded)
 
         def do_GET(self):
-            path = urlsplit(self.path).path
+            parsed = urlsplit(self.path)
+            path = parsed.path
             if path.startswith("/api/"):
-                status, content_type, body = dispatch("GET", path)
+                status, content_type, body = dispatch("GET", path, store=self.server.store, query=parsed.query)
                 self._send(status, content_type, body)
                 return
             static = STATIC_FILES.get(path)
@@ -127,7 +172,7 @@ def make_handler():
             except (UnicodeDecodeError, json.JSONDecodeError):
                 self._send(HTTPStatus.BAD_REQUEST, "application/json", {"error": "Request body must contain valid UTF-8 JSON."})
                 return
-            status, response_type, body = dispatch("POST", path, payload)
+            status, response_type, body = dispatch("POST", path, payload, store=self.server.store)
             self._send(status, response_type, body)
 
         def do_HEAD(self):
@@ -151,8 +196,14 @@ def make_handler():
     return DriveHandler
 
 
-def create_server(host="127.0.0.1", port=8000):
-    return ThreadingHTTPServer((host, port), make_handler())
+def create_server(host="127.0.0.1", port=8000, *, store_path=None):
+    server = ThreadingHTTPServer((host, port), make_handler())
+    try:
+        server.store = SimulationStore(store_path)
+    except Exception:
+        server.server_close()
+        raise
+    return server
 
 
 def serve():
