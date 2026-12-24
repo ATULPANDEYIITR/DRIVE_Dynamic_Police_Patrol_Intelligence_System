@@ -1,4 +1,5 @@
 import json
+import tempfile
 import threading
 import unittest
 from urllib.error import HTTPError
@@ -11,7 +12,9 @@ from drive.server import create_server, dispatch
 class ApiIntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.server = create_server("127.0.0.1", 0)
+        cls.workspace = tempfile.TemporaryDirectory()
+        cls.database_path = str(__import__("pathlib").Path(cls.workspace.name) / "drive-tests.sqlite3")
+        cls.server = create_server("127.0.0.1", 0, store_path=cls.database_path)
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
         cls.base = f"http://127.0.0.1:{cls.server.server_address[1]}"
@@ -21,6 +24,7 @@ class ApiIntegrationTests(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
         cls.thread.join(timeout=2)
+        cls.workspace.cleanup()
 
     def get_json(self, path):
         with urlopen(self.base + path, timeout=3) as response:
@@ -38,6 +42,69 @@ class ApiIntegrationTests(unittest.TestCase):
                 return response.status, json.loads(response.read())
         except HTTPError as error:
             return error.code, json.loads(error.read())
+
+    def test_save_and_replay_plan_run(self):
+        status, saved = self.post_json("/api/simulation-runs", {
+            "kind": "plan",
+            "title": "  Morning   baseline  ",
+            "parameters": {"max_assignments": 2},
+        })
+        self.assertEqual(status, 201)
+        run_id = saved["run"]["run_id"]
+        self.assertEqual(saved["run"]["title"], "Morning baseline")
+
+        status, detail = self.get_json(f"/api/simulation-runs/{run_id}")
+        self.assertEqual(status, 200)
+        self.assertEqual(detail["run"]["run_type"], "plan")
+        self.assertEqual(detail["run"]["result"]["summary"]["assignments_created"], 2)
+        self.assertEqual(detail["run"]["parameters"], {"max_assignments": 2})
+
+    def test_history_and_audit_endpoints(self):
+        first_status, first = self.post_json("/api/simulation-runs", {
+            "kind": "plan", "title": "Plan A", "parameters": {},
+        })
+        second_status, second = self.post_json("/api/simulation-runs", {
+            "kind": "comparison", "title": "Compare B",
+            "parameters": {"scenarios": ["baseline", "reduced_capacity"]},
+        })
+        self.assertEqual((first_status, second_status), (201, 201))
+        status, history = self.get_json("/api/simulation-runs?limit=1")
+        self.assertEqual(status, 200)
+        self.assertEqual(history["total"], 2)
+        self.assertEqual(history["runs"][0]["run_id"], second["run"]["run_id"])
+        self.assertEqual(history["runs"][0]["run_type"], "comparison")
+        status, audit = self.get_json("/api/audit/verify")
+        self.assertEqual(status, 200)
+        self.assertTrue(audit["valid"])
+        self.assertEqual(audit["checked_events"], 2)
+        self.assertEqual(first["run"]["previous_hash"], "0" * 64)
+        self.assertEqual(second["run"]["previous_hash"], first["run"]["event_hash"])
+
+    def test_invalid_saved_run_payload_returns_400(self):
+        cases = [
+            {"kind": "unknown", "parameters": {}},
+            {"kind": "plan", "parameters": []},
+            {"kind": "plan", "title": "x" * 81, "parameters": {}},
+            {"kind": "plan", "parameters": {}, "unexpected": True},
+        ]
+        for payload in cases:
+            with self.subTest(payload=payload):
+                status, body = self.post_json("/api/simulation-runs", payload)
+                self.assertEqual(status, 400)
+                self.assertIn("error", body)
+
+    def test_missing_saved_run_returns_404(self):
+        status, body = self.get_json("/api/simulation-runs/00000000-0000-4000-8000-000000000000") if False else (0, {})
+        request = Request(self.base + "/api/simulation-runs/00000000-0000-4000-8000-000000000000")
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(request, timeout=3)
+        self.assertEqual(caught.exception.code, 404)
+
+    def test_history_query_is_bounded(self):
+        request = Request(self.base + "/api/simulation-runs?limit=1000")
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(request, timeout=3)
+        self.assertEqual(caught.exception.code, 400)
 
     def test_health_endpoint(self):
         status, body = self.get_json("/api/health")

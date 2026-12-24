@@ -119,7 +119,7 @@ class SimulationStore:
         return _sha256(_canonical(material))
 
     def save_run(self, run_type, title, parameters, result):
-        if run_type not in {"plan", "comparison"}:
+        if not isinstance(run_type, str) or run_type not in {"plan", "comparison"}:
             raise ValueError("run_type must be 'plan' or 'comparison'.")
         title = self.validate_title(title)
         parameters_json = _canonical(parameters)

@@ -46,6 +46,8 @@ class FrontendContractTests(unittest.TestCase):
         required = {
             "scenario-lab", "scenario-state", "compare-scenarios", "scenario-grid",
             "export-scenario-json", "export-scenario-csv", "time-band-chart",
+            "run-history", "history-count", "history-list", "refresh-history",
+            "verify-history", "audit-status", "save-plan-run", "save-comparison-run",
         }
         for element_id in required:
             with self.subTest(element_id=element_id):
@@ -63,9 +65,20 @@ class FrontendContractTests(unittest.TestCase):
         self.assertEqual(self.parser.inline_handlers, [])
 
     def test_frontend_calls_implemented_api_routes(self):
-        for route in ("/api/overview", "/api/analytics", "/api/plan", "/api/scenarios/compare"):
+        for route in ("/api/overview", "/api/analytics", "/api/plan", "/api/scenarios/compare", "/api/simulation-runs", "/api/audit/verify"):
             with self.subTest(route=route):
                 self.assertIn(route, self.javascript)
+
+    def test_workspace_history_markup_and_styles_exist(self):
+        self.assertIn("Local workspace", self.html)
+        self.assertIn("Save to workspace", self.html)
+        self.assertIn(".history-row", self.css)
+        self.assertIn(".audit-valid", self.css)
+
+    def test_workspace_api_actions_are_wired(self):
+        for marker in ("loadRunHistory", "verifyHistory", "saveSimulationRun", "openSavedRun"):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.javascript)
 
     def test_responsive_and_reduced_motion_styles_exist(self):
         self.assertIn("@media(max-width:720px)", self.css)

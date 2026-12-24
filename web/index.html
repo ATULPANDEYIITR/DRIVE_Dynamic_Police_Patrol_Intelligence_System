@@ -28,6 +28,7 @@
         <a class="nav-link" href="#coverage"><span class="nav-symbol">⌖</span> Coverage map</a>
         <a class="nav-link" href="#planning"><span class="nav-symbol">⇄</span> Patrol planning</a>
         <a class="nav-link" href="#scenario-lab"><span class="nav-symbol">◈</span> Scenario lab</a>
+        <a class="nav-link" href="#run-history"><span class="nav-symbol">▤</span> Run history</a>
         <a class="nav-link" href="#units"><span class="nav-symbol">▣</span> Unit readiness</a>
         <a class="nav-link" href="#activity"><span class="nav-symbol">≋</span> Activity log</a>
       </nav>
@@ -145,7 +146,7 @@
               <div class="output-content hidden" id="plan-content">
                 <div class="output-summary"><div><span class="output-label">LATEST SIMULATION</span><strong id="plan-assignment-count">—</strong><small>suggested assignments</small></div><div class="plan-id" id="plan-id">SIM-PLAN</div></div>
                 <div class="assignment-list" id="assignment-list"></div>
-                <div class="output-actions"><button class="button button-secondary" id="review-plan" type="button">Mark reviewed locally</button><span id="review-note">Review does not dispatch units.</span></div>
+                <div class="output-actions"><button class="button button-secondary" id="review-plan" type="button">Mark reviewed locally</button><button class="button button-primary" id="save-plan-run" type="button" disabled>Save to workspace</button><span id="review-note">Review does not dispatch units.</span></div>
               </div>
             </div>
           </div>
@@ -163,10 +164,25 @@
           <div class="scenario-intro"><span class="scenario-info" aria-hidden="true">ⓘ</span><span>Every case uses fictional zone-level data. Scenario scores are relative to their own assumptions and do not identify a universally best option.</span></div>
           <div class="scenario-empty" id="scenario-empty"><div class="scenario-empty-mark">◈</div><div><strong>No comparison generated</strong><p>Run the comparison to view baseline, peak service, coverage priority, travel sensitivity and reduced-capacity cases.</p></div></div>
           <div class="scenario-results hidden" id="scenario-results" aria-live="polite">
-            <div class="scenario-results-top"><span id="scenario-summary">5 synthetic cases compared</span><div class="scenario-export"><button class="button button-secondary" id="export-scenario-json" type="button" disabled>Export JSON</button><button class="button button-secondary" id="export-scenario-csv" type="button" disabled>Export CSV</button></div></div>
+            <div class="scenario-results-top"><span id="scenario-summary">5 synthetic cases compared</span><div class="scenario-export"><button class="button button-primary" id="save-comparison-run" type="button" disabled>Save comparison</button><button class="button button-secondary" id="export-scenario-json" type="button" disabled>Export JSON</button><button class="button button-secondary" id="export-scenario-csv" type="button" disabled>Export CSV</button></div></div>
             <div class="scenario-grid" id="scenario-grid"></div>
             <p class="scenario-footnote" id="scenario-footnote"></p>
           </div>
+        </section>
+
+        <section class="panel history-panel" id="run-history">
+          <div class="panel-header history-header">
+            <div><p class="eyebrow">LOCAL WORKSPACE / IMMUTABLE RUNS</p><h2>Simulation history</h2><p class="panel-subtitle">Saved synthetic runs remain on this machine between restarts. Open a record to replay its result.</p></div>
+            <div class="history-actions">
+              <span class="history-count" id="history-count">0 saved runs</span>
+              <button class="button button-secondary" id="refresh-history" type="button">Refresh</button>
+              <button class="button button-secondary" id="verify-history" type="button">Verify integrity</button>
+            </div>
+          </div>
+          <div class="history-audit" id="audit-status" role="status" aria-live="polite"><span class="audit-dot"></span><span>Local integrity check has not run.</span></div>
+          <div class="history-empty" id="history-empty"><strong>No saved simulation runs yet</strong><p>Generate a plan or scenario comparison, then choose Save to workspace. Nothing is saved automatically.</p></div>
+          <div class="history-list" id="history-list" aria-live="polite"></div>
+          <p class="history-footnote">Records are append-only through this interface. The SHA-256 chain detects local record changes, but is not a digital signature or an independently anchored audit.</p>
         </section>
 
         <div class="lower-grid">

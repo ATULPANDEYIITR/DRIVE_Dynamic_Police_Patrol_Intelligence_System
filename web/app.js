@@ -6,6 +6,8 @@
   let dashboard = null;
   let latestAssignments = [];
   let latestComparison = null;
+  let latestPlanRequest = null;
+  let latestComparisonRequest = null;
   let toastTimer = null;
 
   function element(tag, className, text) {
@@ -189,6 +191,7 @@
     byId("plan-status-text").textContent = `Generated ${new Date(plan.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })} · advisory`;
     byId("review-note").textContent = "Review does not dispatch units.";
     byId("review-plan").disabled = false;
+    byId("save-plan-run").disabled = false;
     const list = byId("assignment-list");
     list.replaceChildren();
     plan.assignments.forEach((assignment, index) => {
@@ -236,15 +239,14 @@
     button.textContent = "Calculating simulation…";
     byId("plan-status-text").textContent = "Calculating advisory options";
     try {
-      const plan = await api("/api/plan", {
-        method: "POST",
-        body: {
-          demand_weight: Number(byId("demand-weight").value) / 100,
-          coverage_weight: Number(byId("coverage-weight").value) / 100,
-          travel_weight: Number(byId("travel-weight").value) / 100,
-          max_assignments: Number(byId("assignment-count").value),
-        },
-      });
+      const requestBody = {
+        demand_weight: Number(byId("demand-weight").value) / 100,
+        coverage_weight: Number(byId("coverage-weight").value) / 100,
+        travel_weight: Number(byId("travel-weight").value) / 100,
+        max_assignments: Number(byId("assignment-count").value),
+      };
+      const plan = await api("/api/plan", { method: "POST", body: requestBody });
+      latestPlanRequest = requestBody;
       renderPlan(plan);
       showToast(`${plan.summary.assignments_created} advisory assignments generated from synthetic data.`);
     } catch (error) {
@@ -267,6 +269,7 @@
     byId("scenario-footnote").textContent = comparison.comparison_note;
     byId("export-scenario-json").disabled = false;
     byId("export-scenario-csv").disabled = false;
+    byId("save-comparison-run").disabled = false;
     const grid = byId("scenario-grid");
     grid.replaceChildren();
     comparison.scenarios.forEach((scenario) => {
@@ -319,15 +322,14 @@
     button.textContent = "Comparing synthetic cases…";
     byId("scenario-state").textContent = "RUNNING COMPARISON";
     try {
-      const comparison = await api("/api/scenarios/compare", {
-        method: "POST",
-        body: {
-          demand_weight: Number(byId("demand-weight").value) / 100,
-          coverage_weight: Number(byId("coverage-weight").value) / 100,
-          travel_weight: Number(byId("travel-weight").value) / 100,
-          max_assignments: Number(byId("assignment-count").value),
-        },
-      });
+      const requestBody = {
+        demand_weight: Number(byId("demand-weight").value) / 100,
+        coverage_weight: Number(byId("coverage-weight").value) / 100,
+        travel_weight: Number(byId("travel-weight").value) / 100,
+        max_assignments: Number(byId("assignment-count").value),
+      };
+      const comparison = await api("/api/scenarios/compare", { method: "POST", body: requestBody });
+      latestComparisonRequest = requestBody;
       renderScenarioComparison(comparison);
       byId("scenario-state").textContent = "COMPARISON COMPLETE";
       showToast(`${comparison.scenario_count} what-if cases compared using synthetic inputs.`);
@@ -379,6 +381,115 @@
     showToast(`Scenario report exported as ${extension.toUpperCase()}.`);
   }
 
+  function setAuditStatus(message, valid = null) {
+    const status = byId("audit-status");
+    status.classList.toggle("audit-valid", valid === true);
+    status.classList.toggle("audit-invalid", valid === false);
+    status.replaceChildren(
+      element("span", "audit-dot"),
+      element("span", "", message)
+    );
+  }
+
+  async function verifyHistory() {
+    try {
+      const result = await api("/api/audit/verify");
+      setAuditStatus(
+        result.valid
+          ? `Integrity valid · ${result.checked_events} saved events checked`
+          : `Integrity issue at event ${result.first_invalid_sequence} · review the local database`,
+        result.valid
+      );
+    } catch (error) {
+      setAuditStatus(`Integrity check unavailable · ${error.message}`, false);
+    }
+  }
+
+  async function openSavedRun(runId) {
+    try {
+      const response = await api(`/api/simulation-runs/${encodeURIComponent(runId)}`);
+      const run = response.run;
+      if (run.run_type === "plan") {
+        latestPlanRequest = run.parameters;
+        renderPlan(run.result);
+        byId("planning").scrollIntoView({ behavior: "smooth", block: "start" });
+      } else {
+        latestComparisonRequest = run.parameters;
+        renderScenarioComparison(run.result);
+        byId("scenario-lab").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      showToast(`Opened saved ${run.run_type} · ${run.title}`);
+    } catch (error) {
+      showToast(`Saved run could not be opened: ${error.message}`);
+    }
+  }
+
+  async function loadRunHistory() {
+    const refresh = byId("refresh-history");
+    refresh.disabled = true;
+    byId("history-empty").classList.add("hidden");
+    byId("history-count").textContent = "Loading history…";
+    try {
+      const history = await api("/api/simulation-runs?limit=20");
+      byId("history-count").textContent = `${history.total} saved run${history.total === 1 ? "" : "s"}`;
+      const list = byId("history-list");
+      list.replaceChildren();
+      if (!history.runs.length) {
+        byId("history-empty").classList.remove("hidden");
+      } else {
+        history.runs.forEach((run) => {
+          const row = element("article", "history-row");
+          const icon = element("span", "history-kind", run.run_type === "plan" ? "PLAN" : "COMPARE");
+          const main = element("div", "history-main");
+          main.append(
+            element("strong", "", run.title),
+            element("span", "", `#${String(run.sequence).padStart(4, "0")} · ${new Date(run.created_at).toLocaleString("en-IN")}`)
+          );
+          const hash = element("span", "history-hash", run.event_hash.slice(0, 12));
+          const open = element("button", "button button-secondary history-open", "Open");
+          open.type = "button";
+          open.setAttribute("aria-label", `Open saved ${run.run_type}: ${run.title}`);
+          open.addEventListener("click", () => openSavedRun(run.run_id));
+          row.append(icon, main, hash, open);
+          list.append(row);
+        });
+      }
+    } catch (error) {
+      byId("history-count").textContent = "History unavailable";
+      byId("history-empty").classList.remove("hidden");
+      byId("history-empty").replaceChildren(
+        element("strong", "", "Local workspace unavailable"),
+        element("p", "", error.message)
+      );
+    } finally {
+      refresh.disabled = false;
+    }
+  }
+
+  async function saveSimulationRun(kind) {
+    const parameters = kind === "plan" ? latestPlanRequest : latestComparisonRequest;
+    if (!parameters) {
+      showToast("Generate a result before saving it.");
+      return;
+    }
+    const button = byId(kind === "plan" ? "save-plan-run" : "save-comparison-run");
+    button.disabled = true;
+    const title = `${kind === "plan" ? "Plan" : "Comparison"} · ${new Date().toLocaleString("en-IN")}`;
+    try {
+      const response = await api("/api/simulation-runs", {
+        method: "POST",
+        body: { kind, title, parameters },
+      });
+      showToast(`Saved to local workspace · sequence #${response.run.sequence}`);
+      await loadRunHistory();
+      await verifyHistory();
+    } catch (error) {
+      showToast(`Save failed: ${error.message}`);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   function bindNavigation() {
     document.querySelectorAll(".nav-link[href^='#']").forEach((link) => {
       link.addEventListener("click", () => {
@@ -406,9 +517,15 @@
     byId("compare-scenarios").addEventListener("click", compareScenarios);
     byId("export-scenario-json").addEventListener("click", () => downloadScenarioReport("json"));
     byId("export-scenario-csv").addEventListener("click", () => downloadScenarioReport("csv"));
+    byId("save-plan-run").addEventListener("click", () => saveSimulationRun("plan"));
+    byId("save-comparison-run").addEventListener("click", () => saveSimulationRun("comparison"));
+    byId("refresh-history").addEventListener("click", loadRunHistory);
+    byId("verify-history").addEventListener("click", verifyHistory);
     byId("refresh-button").addEventListener("click", loadDashboard);
     bindNavigation();
     loadDashboard();
+    loadRunHistory();
+    verifyHistory();
   }
 
   document.addEventListener("DOMContentLoaded", bootstrap, { once: true });
