@@ -17,15 +17,16 @@ Deliver a local-first, synthetic-data patrol planning simulator that demonstrate
 - [x] Add CI for supported Python versions, JavaScript syntax and C++ build/test.
 - [x] Add container configuration with non-root execution and loopback-only host publishing.
 - [x] Document setup, configuration, architecture, API, safety boundaries and deployment.
-- [ ] Verify a clean clone, build, test run and CI workflow after the GitHub update.
+- [x] Verify final `main` head and backup branch; final GitHub Actions run passed all five jobs.
+- [ ] Perform a separate manual clean clone from this execution environment (blocked: outbound DNS could not resolve `github.com`; final CI did check out the actual commit and run the matrix).
 - [ ] Publish a release tag (tag creation is not exposed by the connected GitHub interface).
 
 ## Prioritized milestones
 
-1. **Core engine and API:** synthetic data model, validation, explainable planner, local HTTP server and integration tests.
-2. **User experience:** responsive operations dashboard, coverage visualization, unit readiness, simulation controls and accessible status feedback.
-3. **Delivery quality:** CI, C++ smoke test, container hardening, documentation and configuration examples.
-4. **Verification:** run the full test matrix, inspect the final commit diff, confirm branch head and workflow status, and record any environment limitations.
+1. **Core engine and API:** synthetic data model, validation, explainable planner, local HTTP server and integration tests. Completed.
+2. **User experience:** responsive operations dashboard, coverage visualization, unit readiness, simulation controls and accessible status feedback. Completed.
+3. **Delivery quality:** CI, C++ smoke test, container hardening, documentation and configuration examples. Completed.
+4. **Verification:** local tests/build, final GitHub tree and branch verification, all CI jobs green. Completed except manual clean clone and tag operations listed above.
 
 ## Key decisions
 
@@ -34,3 +35,4 @@ Deliver a local-first, synthetic-data patrol planning simulator that demonstrate
 - Keep all planning outputs advisory, expose scoring components, and require human review.
 - Keep remote binding disabled by default. The Compose example binds the host port to `127.0.0.1`.
 - Preserve the existing C++/CMake entry point as a lightweight C++17 core validation target.
+- Avoid external hosting or resources: no existing deployment target or hosting credentials were configured, and no new costs/resources were authorized.
