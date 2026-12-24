@@ -1,6 +1,6 @@
 [project]
 name = "drive-patrol-intelligence-simulator"
-version = "1.0.0"
+version = "1.1.0"
 description = "Local-first synthetic-data patrol planning and decision-support simulator"
 requires-python = ">=3.11"
 dependencies = []

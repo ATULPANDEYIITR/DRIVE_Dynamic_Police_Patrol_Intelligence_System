@@ -1,8 +1,8 @@
 # DRIVE | Dynamic Police Patrol Intelligence System
 
-**A local-first, synthetic-data patrol planning simulator with an explainable, human-reviewed workflow.**
+**An advanced local-first, synthetic-data patrol planning simulator with globally optimized assignments, what-if analytics and human review.**
 
-DRIVE demonstrates how aggregate service demand, zone coverage gaps, unit proximity and shift load can be combined into transparent planning options. It includes a responsive operations dashboard, a small JSON API, deterministic planning logic and a reproducible test/build workflow.
+DRIVE demonstrates how aggregate service demand, zone coverage gaps, unit proximity and shift load can be combined into transparent planning options. It includes a responsive operations dashboard, exact one-to-one assignment optimization, a five-case scenario laboratory, time-band analytics, downloadable reports, a JSON API and a reproducible test/build workflow.
 
 > **Simulation boundary:** DRIVE ships with fictional aggregate data only. It does not connect to live police or emergency systems, identify or track people, score individuals, or dispatch personnel. Its outputs are advisory demonstrations, not operational instructions.
 
@@ -13,10 +13,14 @@ DRIVE demonstrates how aggregate service demand, zone coverage gaps, unit proxim
 - **Operations dashboard:** unit readiness, simulated service-call totals, a coverage index, sample activity and zone-level demand distribution.
 - **Illustrative grid map:** fictional zone positions and unit markers. It is not a geographic map and contains no real coordinates.
 - **Dynamic planning controls:** adjust aggregate-demand, coverage-gap and travel-proximity weights, then generate advisory assignments.
+- **Globally optimal assignments:** bounded bitmask dynamic programming selects the maximum-total-score one-to-one unit/zone matching, with deterministic tie-breaking.
+- **Scenario laboratory:** compare baseline, peak service volume, coverage priority, travel sensitivity and reduced-capacity cases using the same planning inputs.
+- **Time-band analytics:** inspect a synthetic morning/afternoon/evening/overnight distribution that reconciles to the 24-hour sample total.
+- **Portable reports:** export scenario comparisons as JSON or CSV from the dashboard.
 - **Explainable results:** each assignment includes a relative score, component values and human-readable reasons.
 - **Input validation:** finite numeric weights, supported fields only, bounded assignment count and a request-body size limit.
 - **Local-first runtime:** Python standard library only, no database, no external API and no third-party runtime package.
-- **Delivery quality:** Python unit and HTTP integration tests, a C++17 validation target, GitHub Actions CI and a hardened local Docker Compose example.
+- **Delivery quality:** 36 Python unit and HTTP integration tests, a C++17 validation target, GitHub Actions CI and a hardened local Docker Compose example.
 
 ## Quick start
 
@@ -46,8 +50,10 @@ The application binds to `127.0.0.1` by default. Stop it with `Ctrl+C`.
 4. Select the maximum number of assignments and generate a simulation plan.
 5. Review each suggested unit/zone pair, its score components and explanation.
 6. Use **Mark reviewed locally** to acknowledge that the result was examined in the current page. This control does not dispatch a unit or create a persistent approval record.
+7. Open **Scenario laboratory** to compare all five what-if cases, inspect allocation trade-offs, and export the comparison as JSON or CSV.
+8. Review **Demand by time band** for the fictional distribution across four six-hour bands.
 
-The planner uses only the fixed fictional dataset in `drive/data.py`. The score is a relative ranking aid, not a probability or crime-risk estimate. A human must assess context before interpreting any result.
+The optimizer evaluates the bounded assignment space globally rather than making locally greedy choices. Scenario modifiers are a fixed server-side catalog; clients cannot inject arbitrary demand multipliers or mark units unavailable. Scores are relative planning criteria, not probabilities, crime-risk estimates or forecasts. A human must assess context before interpreting any result.
 
 ## Configuration
 
@@ -71,10 +77,13 @@ All endpoints are same-origin and return JSON except the static dashboard assets
 |---|---|---|
 | `GET` | `/api/health` | Health and simulation-mode status |
 | `GET` | `/api/overview` | Aggregate metrics, zones, units and activity |
+| `GET` | `/api/analytics` | Synthetic demand distribution by time band and zone |
+| `GET` | `/api/scenarios` | Public catalog of curated what-if cases |
 | `GET` | `/api/zones` | Fictional zone records |
 | `GET` | `/api/units` | Fictional unit readiness |
 | `GET` | `/api/activity` | Synthetic non-identifying sample events |
-| `POST` | `/api/plan` | Generate advisory assignments |
+| `POST` | `/api/plan` | Generate globally optimized advisory assignments |
+| `POST` | `/api/scenarios/compare` | Compare 2–5 curated what-if scenarios |
 
 Example request:
 
@@ -89,6 +98,8 @@ Example request:
 
 The three weights must be finite values between `0` and `1`, and at least one must be positive. They are normalized by the planner. `max_assignments` must be an integer between `1` and `8`. Unknown request fields are rejected. Request bodies are limited to 16 KiB.
 
+To compare cases, send the planning weights and assignment cap to `POST /api/scenarios/compare`. Omit `scenarios` to run all five curated cases, or provide a list of 2–5 unique IDs returned by `GET /api/scenarios`. The result includes per-case assignments, normalized weights, selected-zone sample calls, average grid distance and average coverage gap. Scores are scenario-specific and must not be treated as directly comparable predictions.
+
 See [API documentation](docs/API.md) for the response shape and errors.
 
 ## Architecture
@@ -100,7 +111,7 @@ web/ (HTML, CSS, JavaScript)
           |
 drive/server.py (Python HTTP server)
        /               \\
-read-only API         POST /api/plan
+read-only API         POST /api/plan + /api/scenarios/compare
     |                       |
 drive/data.py         drive/planner.py
 synthetic records     validation + scoring
@@ -111,8 +122,9 @@ synthetic records     validation + scoring
 | Path | Responsibility |
 |---|---|
 | `main.py` | Application entry point |
-| `drive/data.py` | Fictional zones, units and sample activity |
-| `drive/planner.py` | Input validation and explainable allocation logic |
+| `drive/data.py` | Fictional zones, units, activity and time-band analytics |
+| `drive/planner.py` | Input validation and exact one-to-one matching optimizer |
+| `drive/scenarios.py` | Fixed scenario catalog and bounded what-if comparison |
 | `drive/server.py` | HTTP routes, static assets and security headers |
 | `web/` | Responsive dashboard and interactive simulation controls |
 | `tests/` | Planner unit tests and HTTP integration tests |
@@ -172,4 +184,4 @@ DRIVE deliberately excludes person-level scoring, identity recognition, tracking
 
 ## Project status
 
-Version `1.0.0` is a self-contained demonstration release. It is designed for software prototyping, synthetic-data experimentation and review of transparent allocation trade-offs. It is not certified for operational use.
+Version `1.1.0` is an advanced self-contained demonstration release. It is designed for software prototyping, synthetic-data experimentation and review of transparent allocation trade-offs. It is not certified for operational use.

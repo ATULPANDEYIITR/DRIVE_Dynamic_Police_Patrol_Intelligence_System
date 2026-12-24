@@ -2,6 +2,25 @@
 
 All notable changes to DRIVE are documented here.
 
+## [1.1.0] - 2026-12-24
+
+### Added
+- Exact global one-to-one unit/zone assignment using bounded bitmask dynamic programming and deterministic tie-breaking.
+- Five curated what-if cases: baseline, peak service window, coverage priority, travel sensitivity and reduced capacity.
+- Scenario comparison API with per-case assignments, normalized weights, volume, grid-distance and coverage-gap metrics.
+- Synthetic morning, afternoon, evening and overnight aggregate demand analytics with reconciled totals.
+- Scenario laboratory dashboard with allocation overlays and JSON/CSV exports.
+- Additional optimizer, scenario validation, API and analytics tests.
+
+### Improved
+- Peak-window selected-volume reporting now reflects scenario-adjusted synthetic counts.
+- POST endpoints require `application/json`; JSON responses reject non-finite numeric values.
+- Dashboard and API documentation describe exact matching and scenario sensitivity boundaries.
+
+### Safety
+- Scenario modifiers are server-defined; clients cannot submit arbitrary unit availability or demand multiplier changes.
+- Scenario scores remain relative sensitivity indicators, not forecasts or operational recommendations.
+
 ## [1.0.0] - 2026-12-24
 
 ### Added

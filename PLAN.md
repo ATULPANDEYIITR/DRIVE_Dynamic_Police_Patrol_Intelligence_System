@@ -21,12 +21,23 @@ Deliver a local-first, synthetic-data patrol planning simulator that demonstrate
 - [ ] Perform a separate manual clean clone from this execution environment (blocked: outbound DNS could not resolve `github.com`; final CI did check out the actual commit and run the matrix).
 - [ ] Publish a release tag (tag creation is not exposed by the connected GitHub interface).
 
+## Advanced milestone: scenario analysis and optimization
+
+- [x] Replace greedy local selection with exact global one-to-one assignment over the bounded synthetic dataset.
+- [x] Add a server-controlled five-scenario what-if catalog and comparison API.
+- [x] Add synthetic time-band analytics with cross-checks against the daily sample total.
+- [x] Add scenario result cards, allocation overlays and JSON/CSV exports.
+- [x] Test global optimality on an example where greedy selection is suboptimal.
+- [x] Test scenario validation, capacity constraints, adjusted metrics and API behavior.
+- [ ] Verify final upgrade CI on the current `main` head.
+
 ## Prioritized milestones
 
 1. **Core engine and API:** synthetic data model, validation, explainable planner, local HTTP server and integration tests. Completed.
 2. **User experience:** responsive operations dashboard, coverage visualization, unit readiness, simulation controls and accessible status feedback. Completed.
 3. **Delivery quality:** CI, C++ smoke test, container hardening, documentation and configuration examples. Completed.
-4. **Verification:** local tests/build, final GitHub tree and branch verification, all CI jobs green. Completed except manual clean clone and tag operations listed above.
+4. **Verification:** previous release passed all five CI jobs; manual clean clone and tag operations remain environment/tooling limitations.
+5. **Advanced simulation:** exact assignment optimization, scenario analysis and temporal demand analytics. Implemented; final upgrade CI pending.
 
 ## Key decisions
 
