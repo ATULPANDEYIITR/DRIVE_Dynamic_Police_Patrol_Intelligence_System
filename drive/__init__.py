@@ -1,1 +1,3 @@
-"""DRIVE: a synthetic-data patrol planning and decision-support simulator."""\n\n__version__ = "1.1.0"\n
+"""DRIVE: a synthetic-data patrol planning and decision-support simulator."""
+
+__version__ = "1.1.0"
