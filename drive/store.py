@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import closing
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -58,7 +59,7 @@ class SimulationStore:
 
     def _initialize(self):
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection:
                 connection.execute("PRAGMA journal_mode = WAL")
                 current_version = connection.execute("PRAGMA user_version").fetchone()[0]
                 if current_version > SCHEMA_VERSION:
@@ -128,7 +129,7 @@ class SimulationStore:
         created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection:
                 connection.execute("BEGIN IMMEDIATE")
                 previous = connection.execute(
                     "SELECT event_hash FROM simulation_runs ORDER BY sequence DESC LIMIT 1"
@@ -204,7 +205,7 @@ class SimulationStore:
         if isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset <= 100_000:
             raise ValueError("offset must be an integer from 0 to 100000.")
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection:
                 rows = connection.execute(
                     "SELECT * FROM simulation_runs ORDER BY sequence DESC LIMIT ? OFFSET ?",
                     (limit, offset),
@@ -224,7 +225,7 @@ class SimulationStore:
 
     def get_run(self, run_id):
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection:
                 row = connection.execute(
                     "SELECT * FROM simulation_runs WHERE run_id = ?", (run_id,)
                 ).fetchone()
@@ -240,7 +241,7 @@ class SimulationStore:
         first_invalid = None
         chain_head = ZERO_HASH
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection:
                 rows = connection.execute(
                     "SELECT * FROM simulation_runs ORDER BY sequence ASC"
                 ).fetchall()

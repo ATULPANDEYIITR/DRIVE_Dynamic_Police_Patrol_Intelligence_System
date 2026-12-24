@@ -55,12 +55,18 @@ def dispatch(method, path, payload=None, *, store=None, query=""):
             run_id = path.removeprefix("/api/simulation-runs/")
             if not _RUN_ID_PATTERN.fullmatch(run_id):
                 return HTTPStatus.NOT_FOUND, "application/json", {"error": "Saved simulation run not found."}
-            record = (store or SimulationStore()).get_run(run_id)
-            if record is None:
-                return HTTPStatus.NOT_FOUND, "application/json", {"error": "Saved simulation run not found."}
-            return HTTPStatus.OK, "application/json", {"run": record}
+            try:
+                record = (store or SimulationStore()).get_run(run_id)
+                if record is None:
+                    return HTTPStatus.NOT_FOUND, "application/json", {"error": "Saved simulation run not found."}
+                return HTTPStatus.OK, "application/json", {"run": record}
+            except StoreError:
+                return HTTPStatus.SERVICE_UNAVAILABLE, "application/json", {"error": "Local simulation workspace is unavailable."}
         if path == "/api/audit/verify":
-            return HTTPStatus.OK, "application/json", (store or SimulationStore()).verify_chain()
+            try:
+                return HTTPStatus.OK, "application/json", (store or SimulationStore()).verify_chain()
+            except StoreError:
+                return HTTPStatus.SERVICE_UNAVAILABLE, "application/json", {"error": "Audit workspace is unavailable."}
         if path == "/api/zones":
             return HTTPStatus.OK, "application/json", {"zones": zones()}
         if path == "/api/units":
@@ -82,7 +88,7 @@ def dispatch(method, path, payload=None, *, store=None, query=""):
                     raise ValidationError("Unsupported field(s): " + ", ".join(sorted(unexpected)))
                 kind = payload.get("kind")
                 parameters = payload.get("parameters", {})
-                if kind not in {"plan", "comparison"}:
+                if not isinstance(kind, str) or kind not in {"plan", "comparison"}:
                     raise ValidationError("kind must be plan or comparison.")
                 if not isinstance(parameters, dict):
                     raise ValidationError("parameters must be a JSON object.")
