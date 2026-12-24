@@ -19,7 +19,8 @@
 - Implemented a standard-library Python API, synthetic domain data, explainable planner, responsive UI, validation and security defaults.
 - Previous release included 19 unit/integration tests, C++17 smoke validation, CI, container files and operational documentation.
 - Advanced upgrade adds exact global matching, five fixed what-if scenarios, synthetic time-band analytics, dashboard scenario cards, grid allocation overlays and JSON/CSV exports.
-- Advanced tests now cover brute-force optimality, scenario validation, adjusted peak-window volume, analytics reconciliation and HTTP API behavior (36 total tests).
+- Advanced tests now cover brute-force optimality, scenario validation, adjusted peak-window volume, analytics reconciliation, HTTP behavior and six static frontend contracts (42 total tests).
+- Created `backup-before-advanced` at the pre-upgrade commit `328828c9bcb08068253e3ffef943c1a8c5adafa1`; the original `backup-before-agent` snapshot is unchanged.
 - Local verification passed: 19 Python tests, Python bytecode compilation, Node.js syntax check, CMake build and CTest (1/1).
 - Final GitHub Actions run #2 for commit `8f004b2ada17584b7077e58b7e82bd5d6180d97e` passed all five jobs: Python 3.11, 3.12, 3.13; frontend syntax; and C++17 configure/build/CTest.
 - Final tree inspection confirmed 31 files (37 tree entries including directories) and a clean three-commit fast-forward progression from the original commit.

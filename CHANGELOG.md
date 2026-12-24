@@ -10,7 +10,7 @@ All notable changes to DRIVE are documented here.
 - Scenario comparison API with per-case assignments, normalized weights, volume, grid-distance and coverage-gap metrics.
 - Synthetic morning, afternoon, evening and overnight aggregate demand analytics with reconciled totals.
 - Scenario laboratory dashboard with allocation overlays and JSON/CSV exports.
-- Additional optimizer, scenario validation, API and analytics tests.
+- Additional optimizer, scenario validation, API, analytics and static frontend contract tests.
 
 ### Improved
 - Peak-window selected-volume reporting now reflects scenario-adjusted synthetic counts.

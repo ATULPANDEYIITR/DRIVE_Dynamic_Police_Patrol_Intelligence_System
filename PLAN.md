@@ -28,6 +28,7 @@ Deliver a local-first, synthetic-data patrol planning simulator that demonstrate
 - [x] Add synthetic time-band analytics with cross-checks against the daily sample total.
 - [x] Add scenario result cards, allocation overlays and JSON/CSV exports.
 - [x] Test global optimality on an example where greedy selection is suboptimal.
+- [x] Add frontend contract tests for dashboard IDs, same-origin assets, API wiring and responsive/reduced-motion styles.
 - [x] Test scenario validation, capacity constraints, adjusted metrics and API behavior.
 - [ ] Verify final upgrade CI on the current `main` head.
 

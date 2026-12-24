@@ -20,7 +20,7 @@ DRIVE demonstrates how aggregate service demand, zone coverage gaps, unit proxim
 - **Explainable results:** each assignment includes a relative score, component values and human-readable reasons.
 - **Input validation:** finite numeric weights, supported fields only, bounded assignment count and a request-body size limit.
 - **Local-first runtime:** Python standard library only, no database, no external API and no third-party runtime package.
-- **Delivery quality:** 36 Python unit and HTTP integration tests, a C++17 validation target, GitHub Actions CI and a hardened local Docker Compose example.
+- **Delivery quality:** 42 Python unit, HTTP integration and frontend contract tests, a C++17 validation target, GitHub Actions CI and a hardened local Docker Compose example.
 
 ## Quick start
 
