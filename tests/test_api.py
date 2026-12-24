@@ -2,6 +2,7 @@ import json
 import tempfile
 import threading
 import unittest
+from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -13,7 +14,7 @@ class ApiIntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.workspace = tempfile.TemporaryDirectory()
-        cls.database_path = str(__import__("pathlib").Path(cls.workspace.name) / "drive-tests.sqlite3")
+        cls.database_path = str(Path(cls.workspace.name) / "drive-tests.sqlite3")
         cls.server = create_server("127.0.0.1", 0, store_path=cls.database_path)
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
@@ -94,7 +95,6 @@ class ApiIntegrationTests(unittest.TestCase):
                 self.assertIn("error", body)
 
     def test_missing_saved_run_returns_404(self):
-        status, body = self.get_json("/api/simulation-runs/00000000-0000-4000-8000-000000000000") if False else (0, {})
         request = Request(self.base + "/api/simulation-runs/00000000-0000-4000-8000-000000000000")
         with self.assertRaises(HTTPError) as caught:
             urlopen(request, timeout=3)

@@ -5,6 +5,10 @@ services:
       dockerfile: Dockerfile
     container_name: drive-simulation
     restart: unless-stopped
+    environment:
+      DRIVE_DB_PATH: /data/drive.sqlite3
+    volumes:
+      - drive-data:/data
     ports:
       - "127.0.0.1:8000:8000"
     read_only: true
@@ -19,3 +23,6 @@ services:
       interval: 30s
       timeout: 3s
       retries: 3
+
+volumes:
+  drive-data:

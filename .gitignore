@@ -50,3 +50,8 @@ Makefile
 *.sqlite3
 *.db
 .DS_Store
+
+# Persistent local simulation workspace
+instance/
+*.sqlite3-*
+*.db-*

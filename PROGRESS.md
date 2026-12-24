@@ -5,7 +5,10 @@
 - Repository: `ATULPANDEYIITR/DRIVE_Dynamic_Police_Patrol_Intelligence_System`
 - Default branch: `main`
 - Previous verified release commit: `328828c9bcb08068253e3ffef943c1a8c5adafa1`.
-- Current advanced-upgrade commits: `98ed776e919ebd1fab1de74996d2503cd77932b1`, `95eccac4e861550763365994de0c6544bce51228`, `973241a1c23c668a7b30718ade5dd40765cc0cf4`.
+- Previous advanced-upgrade commits: `98ed776e919ebd1fab1de74996d2503cd77932b1`, `95eccac4e861550763365994de0c6544bce51228`, `973241a1c23c668a7b30718ade5dd40765cc0cf4`.
+- Workspace commits: `6d258f9a8f16ca3d4d09639fc45a909f3819b3ab` and `087aaf74399956b447a4419c492030cee1cbdfa9`.
+- Dashboard workspace commit: `76b3bbb3e08418ae0600838fd408367989d9232d`.
+- Current workspace/docs/test finalization is in progress; CI is pending.
 - Current CI verification for the advanced upgrade is pending.
 - Original commit: `783864588ebe13acf294ea3e8bbf7b2eaae7862b`
 - Backup branch: `backup-before-agent` remains at the original commit.
@@ -19,8 +22,11 @@
 - Implemented a standard-library Python API, synthetic domain data, explainable planner, responsive UI, validation and security defaults.
 - Previous release included 19 unit/integration tests, C++17 smoke validation, CI, container files and operational documentation.
 - Advanced upgrade adds exact global matching, five fixed what-if scenarios, synthetic time-band analytics, dashboard scenario cards, grid allocation overlays and JSON/CSV exports.
-- Advanced tests now cover brute-force optimality, scenario validation, adjusted peak-window volume, analytics reconciliation, HTTP behavior and six static frontend contracts (42 total tests).
-- Created `backup-before-advanced` at the pre-upgrade commit `328828c9bcb08068253e3ffef943c1a8c5adafa1`; the original `backup-before-agent` snapshot is unchanged.
+- Advanced tests cover brute-force optimality, scenario validation, adjusted peak-window volume, analytics reconciliation, HTTP behavior, SQLite persistence/concurrency/tamper detection and eight static frontend contracts (56 total tests).
+- Created `backup-before-advanced` at pre-1.1 commit `328828c9bcb08068253e3ffef943c1a8c5adafa1` and `backup-before-workspace` at pre-workspace commit `3eac78323ce92c4a6475bb65bb26537dcf8311b6`; the original `backup-before-agent` snapshot is unchanged.
+- Added an append-only SQLite store with explicit plan/comparison saves, per-result SHA-256, previous-event linkage and replayable run details.
+- Added local history dashboard controls, run replay and integrity verification feedback.
+- Docker Compose now persists the workspace using a named volume at `/data` while retaining a read-only root filesystem.
 - Local verification passed: 19 Python tests, Python bytecode compilation, Node.js syntax check, CMake build and CTest (1/1).
 - Final GitHub Actions run #2 for commit `8f004b2ada17584b7077e58b7e82bd5d6180d97e` passed all five jobs: Python 3.11, 3.12, 3.13; frontend syntax; and C++17 configure/build/CTest.
 - Final tree inspection confirmed 31 files (37 tree entries including directories) and a clean three-commit fast-forward progression from the original commit.

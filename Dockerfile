@@ -11,7 +11,7 @@ COPY drive ./drive
 COPY web ./web
 COPY main.py ./main.py
 
-RUN useradd --create-home --uid 10001 drive && chown -R drive:drive /app
+RUN useradd --create-home --uid 10001 drive && mkdir -p /data && chown -R drive:drive /app /data
 USER drive
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \

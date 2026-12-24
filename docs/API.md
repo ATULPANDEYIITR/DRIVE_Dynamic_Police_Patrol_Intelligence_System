@@ -8,6 +8,10 @@ All routes are same-origin. Responses use JSON unless noted otherwise. The serve
 | GET | `/api/overview` | Aggregate metrics, zones, units and sample activity |
 | GET | `/api/analytics` | Synthetic demand distribution by time band and zone |
 | GET | `/api/scenarios` | Public catalog of curated simulation cases |
+| GET | `/api/simulation-runs?limit=20&offset=0` | List recent saved simulation runs |
+| GET | `/api/simulation-runs/{run_id}` | Retrieve one saved immutable run |
+| GET | `/api/audit/verify` | Check local result and event hash chain |
+| POST | `/api/simulation-runs` | Save a plan or comparison result locally |
 | GET | `/api/zones` | Fictional zone records |
 | GET | `/api/units` | Fictional unit readiness records |
 | GET | `/api/activity` | Fictional non-identifying activity samples |
@@ -37,11 +41,35 @@ Uses the same three weights and `max_assignments` fields. An optional `scenarios
 
 The response contains per-scenario normalized weights, assignments, average simulated grid distance, selected-zone coverage gap, total relative score, and sample service volume. Scenario scores are relative to their own assumptions; no scenario is automatically endorsed.
 
-## Errors
+## Persistent simulation workspace
+
+The workspace uses a local SQLite database selected by `DRIVE_DB_PATH` (default `instance/drive.sqlite3`). Run history is local to the machine hosting DRIVE; the API does not synchronize records or expose a multi-user workspace.
+
+Save a plan:
+
+```json
+{
+  "kind": "plan",
+  "title": "Morning baseline",
+  "parameters": {
+    "demand_weight": 0.55,
+    "coverage_weight": 0.30,
+    "travel_weight": 0.15,
+    "max_assignments": 4
+  }
+}
+```
+
+Save a comparison by setting `kind` to `comparison` and providing the same parameters accepted by `POST /api/scenarios/compare`. Titles are required to contain 1–80 characters. A successful save returns HTTP `201` with a run ID and sequence number. Saved records are append-only through this API; no update or delete endpoint is provided.
+
+`GET /api/simulation-runs` accepts `limit` from 1–100 and `offset` from 0–100000. `GET /api/simulation-runs/{run_id}` returns the original parameters and complete result snapshot.
+
+`GET /api/audit/verify` recomputes each result checksum and the linked SHA-256 event chain. This can detect record changes and broken links in the local database. It is not a digital signature, external timestamp, tamper-proof log or protection against an actor who can rewrite the entire database.
+
 
 - `400`: malformed JSON, unsupported fields, unknown scenarios or invalid values.
 - `404`: unknown route.
 - `413`: request body larger than 16 KiB.
 - `415`: POST content type is not `application/json`.
 
-No endpoint dispatches a unit, stores a plan, or connects to an external data source.
+No endpoint dispatches a unit, connects to live data, or sends information to an external service. Only an explicit workspace save persists a synthetic planning result.

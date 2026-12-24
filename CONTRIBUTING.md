@@ -12,6 +12,7 @@
 ```bash
 python -m compileall -q drive main.py tests
 python -m unittest discover -v
+# Persistence tests use temporary SQLite files; the app default is instance/drive.sqlite3.
 node --check web/app.js
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel

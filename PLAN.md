@@ -32,6 +32,17 @@ Deliver a local-first, synthetic-data patrol planning simulator that demonstrate
 - [x] Test scenario validation, capacity constraints, adjusted metrics and API behavior.
 - [ ] Verify final upgrade CI on the current `main` head.
 
+## Persistent workspace and audit milestone
+
+- [x] Add versioned local SQLite schema and explicit workspace path configuration.
+- [x] Persist plan and comparison snapshots only after a deliberate save action.
+- [x] Add bounded run-history listing and immutable detail retrieval for replay.
+- [x] Add result checksums and a linked SHA-256 event chain with verification API.
+- [x] Add dashboard save, browse, replay and integrity-check controls.
+- [x] Add concurrency, restart, tamper-detection and API tests.
+- [x] Configure Docker Compose named-volume persistence with a read-only container root filesystem.
+- [ ] Verify the current upgrade's full CI matrix.
+
 ## Prioritized milestones
 
 1. **Core engine and API:** synthetic data model, validation, explainable planner, local HTTP server and integration tests. Completed.

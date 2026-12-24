@@ -17,10 +17,11 @@ DRIVE demonstrates how aggregate service demand, zone coverage gaps, unit proxim
 - **Scenario laboratory:** compare baseline, peak service volume, coverage priority, travel sensitivity and reduced-capacity cases using the same planning inputs.
 - **Time-band analytics:** inspect a synthetic morning/afternoon/evening/overnight distribution that reconciles to the 24-hour sample total.
 - **Portable reports:** export scenario comparisons as JSON or CSV from the dashboard.
+- **Persistent workspace:** explicitly save plan/comparison snapshots to local SQLite, replay them after restart, browse the last 20 runs and verify an append-only SHA-256 event chain.
 - **Explainable results:** each assignment includes a relative score, component values and human-readable reasons.
 - **Input validation:** finite numeric weights, supported fields only, bounded assignment count and a request-body size limit.
-- **Local-first runtime:** Python standard library only, no database, no external API and no third-party runtime package.
-- **Delivery quality:** 42 Python unit, HTTP integration and frontend contract tests, a C++17 validation target, GitHub Actions CI and a hardened local Docker Compose example.
+- **Local-first runtime:** Python standard library only, SQLite persistence, no external API and no third-party runtime package.
+- **Delivery quality:** 56 Python unit, HTTP integration, persistence and frontend contract tests, a C++17 validation target, GitHub Actions CI and a hardened local Docker Compose example.
 
 ## Quick start
 
@@ -50,6 +51,8 @@ The application binds to `127.0.0.1` by default. Stop it with `Ctrl+C`.
 4. Select the maximum number of assignments and generate a simulation plan.
 5. Review each suggested unit/zone pair, its score components and explanation.
 6. Use **Mark reviewed locally** to acknowledge that the result was examined in the current page. This control does not dispatch a unit or create a persistent approval record.
+7. Choose **Save to workspace** or **Save comparison** to explicitly store the synthetic result on this machine.
+8. Open **Run history** to replay a saved result or run **Verify integrity** to check the local hash chain.
 7. Open **Scenario laboratory** to compare all five what-if cases, inspect allocation trade-offs, and export the comparison as JSON or CSV.
 8. Review **Demand by time band** for the fictional distribution across four six-hour bands.
 
@@ -64,6 +67,7 @@ The server reads these process environment variables:
 | `DRIVE_HOST` | `127.0.0.1` | HTTP bind address |
 | `DRIVE_PORT` | `8000` | TCP port, from 1 to 65535 |
 | `DRIVE_ALLOW_REMOTE` | `0` | Explicit opt-in required for a non-loopback address |
+| `DRIVE_DB_PATH` | `instance/drive.sqlite3` | Local SQLite workspace file path |
 
 See [`.env.example`](.env.example) for the reference configuration. The server uses only the Python standard library and does not automatically load `.env` files.
 
@@ -79,6 +83,10 @@ All endpoints are same-origin and return JSON except the static dashboard assets
 | `GET` | `/api/overview` | Aggregate metrics, zones, units and activity |
 | `GET` | `/api/analytics` | Synthetic demand distribution by time band and zone |
 | `GET` | `/api/scenarios` | Public catalog of curated what-if cases |
+| `GET` | `/api/simulation-runs?limit=20` | List recent locally saved runs (maximum 100 per page) |
+| `GET` | `/api/simulation-runs/{run_id}` | Retrieve a saved immutable run for replay |
+| `GET` | `/api/audit/verify` | Verify local event-chain consistency |
+| `POST` | `/api/simulation-runs` | Explicitly save a plan or comparison snapshot |
 | `GET` | `/api/zones` | Fictional zone records |
 | `GET` | `/api/units` | Fictional unit readiness |
 | `GET` | `/api/activity` | Synthetic non-identifying sample events |
@@ -125,6 +133,7 @@ synthetic records     validation + scoring
 | `drive/data.py` | Fictional zones, units, activity and time-band analytics |
 | `drive/planner.py` | Input validation and exact one-to-one matching optimizer |
 | `drive/scenarios.py` | Fixed scenario catalog and bounded what-if comparison |
+| `drive/store.py` | Local SQLite run history and hash-chain verification |
 | `drive/server.py` | HTTP routes, static assets and security headers |
 | `web/` | Responsive dashboard and interactive simulation controls |
 | `tests/` | Planner unit tests and HTTP integration tests |
@@ -174,7 +183,7 @@ See [Deployment](docs/DEPLOYMENT.md) for network and environment details.
 
 ## Security, privacy and responsible use
 
-DRIVE deliberately excludes person-level scoring, identity recognition, tracking, predictive policing and autonomous dispatch. The data is fictional and held in memory; nothing is persisted or transmitted to external services. The server uses a static-file allowlist, same-origin API, request-size limit and defensive response headers.
+DRIVE deliberately excludes person-level scoring, identity recognition, tracking, predictive policing and autonomous dispatch. All source data is fictional and aggregate. Only explicitly saved simulation parameters and results are persisted in a local SQLite file; nothing is transmitted to external services. The server uses a static-file allowlist, same-origin API, request-size limit and defensive response headers.
 
 **This is not an operational policing product.** The included server has no authentication, authorization, TLS termination, audit storage or production observability. Do not connect it to live feeds or expose it to public networks. Any real-world adaptation would require a separate legal, privacy, human-rights, security and independent validation process.
 
@@ -184,4 +193,4 @@ DRIVE deliberately excludes person-level scoring, identity recognition, tracking
 
 ## Project status
 
-Version `1.1.0` is an advanced self-contained demonstration release. It is designed for software prototyping, synthetic-data experimentation and review of transparent allocation trade-offs. It is not certified for operational use.
+Version `1.2.0` adds a persistent local simulation workspace to the advanced self-contained demonstration. It is designed for software prototyping, synthetic-data experimentation and review of transparent allocation trade-offs. It is not certified for operational use.

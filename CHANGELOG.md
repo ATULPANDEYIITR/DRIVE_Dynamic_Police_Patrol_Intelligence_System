@@ -2,6 +2,21 @@
 
 All notable changes to DRIVE are documented here.
 
+## [1.2.0] - 2026-12-24
+
+### Added
+- Local SQLite workspace for explicitly saved plan and scenario-comparison snapshots.
+- Run history API with bounded pagination and immutable run-detail replay.
+- SHA-256 result checksums and append-only event hash chaining with a verification endpoint.
+- Dashboard run history, replay, explicit save actions and integrity status.
+- Persistent Docker Compose named volume for the local simulation database.
+- Tests for database reopen, concurrent writes, checksum tampering, API persistence and workspace UI contracts.
+
+### Security and limitations
+- No update/delete API is exposed for saved records.
+- Integrity verification is local hash-chain consistency, not a digital signature or externally anchored audit.
+- Only synthetic aggregate planning inputs/results are intended for the workspace.
+
 ## [1.1.0] - 2026-12-24
 
 ### Added
