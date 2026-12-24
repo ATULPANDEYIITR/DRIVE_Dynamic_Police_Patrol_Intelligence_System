@@ -8,11 +8,13 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import __version__
-from .data import activity, overview, units, zones
+from .data import activity, analytics, overview, units, zones
 from .planner import ValidationError, build_plan
+from .scenarios import compare_scenarios, list_scenarios
 
 WEB_ROOT = Path(__file__).resolve().parent.parent / "web"
 MAX_BODY_BYTES = 16_384
+POST_ENDPOINTS = frozenset({"/api/plan", "/api/scenarios/compare"})
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
@@ -32,15 +34,22 @@ def dispatch(method, path, payload=None):
             }
         if path == "/api/overview":
             return HTTPStatus.OK, "application/json", overview()
+        if path == "/api/analytics":
+            return HTTPStatus.OK, "application/json", analytics()
+        if path == "/api/scenarios":
+            return HTTPStatus.OK, "application/json", {"scenarios": list_scenarios(), "mode": "SIMULATION"}
         if path == "/api/zones":
             return HTTPStatus.OK, "application/json", {"zones": zones()}
         if path == "/api/units":
             return HTTPStatus.OK, "application/json", {"units": units()}
         if path == "/api/activity":
             return HTTPStatus.OK, "application/json", {"activity": activity()}
-    elif method == "POST" and path == "/api/plan":
+    elif method == "POST":
         try:
-            return HTTPStatus.OK, "application/json", build_plan(payload)
+            if path == "/api/plan":
+                return HTTPStatus.OK, "application/json", build_plan(payload)
+            if path == "/api/scenarios/compare":
+                return HTTPStatus.OK, "application/json", compare_scenarios(payload)
         except ValidationError as exc:
             return HTTPStatus.BAD_REQUEST, "application/json", {"error": str(exc)}
     return HTTPStatus.NOT_FOUND, "application/json", {"error": "Endpoint not found."}
@@ -48,16 +57,15 @@ def dispatch(method, path, payload=None):
 
 def make_handler():
     class DriveHandler(BaseHTTPRequestHandler):
-        server_version = "DRIVE/1.0"
+        server_version = "DRIVE/1.1"
         sys_version = ""
 
         def log_message(self, _format, *_args):
-            # Avoid writing client addresses and request details to routine logs.
             return
 
         def _send(self, status, content_type, body, *, cache="no-store"):
             if isinstance(body, (dict, list)):
-                encoded = json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+                encoded = json.dumps(body, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
             elif isinstance(body, str):
                 encoded = body.encode("utf-8")
             else:
@@ -94,14 +102,21 @@ def make_handler():
 
         def do_POST(self):
             path = urlsplit(self.path).path
-            if path != "/api/plan":
+            if path not in POST_ENDPOINTS:
                 self._send(HTTPStatus.NOT_FOUND, "application/json", {"error": "Endpoint not found."})
                 return
-            raw_length = self.headers.get("Content-Length", "0")
+            content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+            if content_type != "application/json":
+                self._send(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "application/json", {"error": "Content-Type must be application/json."})
+                return
+            if self.headers.get("Transfer-Encoding"):
+                self._send(HTTPStatus.BAD_REQUEST, "application/json", {"error": "Transfer-Encoding is not supported."})
+                return
+            raw_length = self.headers.get("Content-Length", "")
             try:
                 length = int(raw_length)
             except (TypeError, ValueError):
-                self._send(HTTPStatus.BAD_REQUEST, "application/json", {"error": "Invalid Content-Length."})
+                self._send(HTTPStatus.BAD_REQUEST, "application/json", {"error": "A valid Content-Length is required."})
                 return
             if length < 0 or length > MAX_BODY_BYTES:
                 self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "application/json", {"error": "Request body is too large."})
@@ -112,8 +127,8 @@ def make_handler():
             except (UnicodeDecodeError, json.JSONDecodeError):
                 self._send(HTTPStatus.BAD_REQUEST, "application/json", {"error": "Request body must contain valid UTF-8 JSON."})
                 return
-            status, content_type, body = dispatch("POST", path, payload)
-            self._send(status, content_type, body)
+            status, response_type, body = dispatch("POST", path, payload)
+            self._send(status, response_type, body)
 
         def do_HEAD(self):
             path = urlsplit(self.path).path

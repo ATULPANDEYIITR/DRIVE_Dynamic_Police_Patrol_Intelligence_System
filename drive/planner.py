@@ -1,6 +1,7 @@
-"""Explainable zone-level assignment logic for the DRIVE sandbox."""
+"""Explainable, globally optimal zone-level assignment logic for DRIVE."""
 
 from datetime import datetime, timezone
+from functools import lru_cache
 import math
 
 from .data import units, zones
@@ -48,24 +49,80 @@ def _distance(unit, zone):
     return math.hypot(unit["x"] - zone["x"], unit["y"] - zone["y"])
 
 
-def build_plan(payload=None):
-    """Create deterministic, advisory assignments from aggregate synthetic inputs.
+def _optimal_matching(available_units, zone_rows, candidate_rows, target):
+    """Return the maximum-score one-to-one matching using bitmask dynamic programming.
 
-    The score is a transparent prioritisation aid, not a risk or crime prediction.
-    Each available unit and each zone can appear at most once in a plan.
+    The configured dataset has at most eight zones, keeping the state space small
+    and exact. Deterministic tie-breaking makes repeated simulations reproducible.
+    """
+    if target == 0:
+        return []
+
+    score_lookup = {(row["unit"]["id"], row["zone"]["id"]): row for row in candidate_rows}
+    unit_count = len(available_units)
+    zone_count = len(zone_rows)
+
+    @lru_cache(maxsize=None)
+    def solve(unit_index, remaining, used_zones):
+        if remaining == 0:
+            return 0.0, ()
+        if unit_count - unit_index < remaining:
+            return float("-inf"), ()
+
+        best_score, best_pairs = solve(unit_index + 1, remaining, used_zones)
+        unit = available_units[unit_index]
+        for zone_index in range(zone_count):
+            bit = 1 << zone_index
+            if used_zones & bit:
+                continue
+            zone = zone_rows[zone_index]
+            row = score_lookup[(unit["id"], zone["id"])]
+            tail_score, tail_pairs = solve(unit_index + 1, remaining - 1, used_zones | bit)
+            candidate_score = row["score"] + tail_score
+            candidate_pairs = ((unit_index, zone_index),) + tail_pairs
+            if candidate_score > best_score + 1e-9 or (
+                abs(candidate_score - best_score) <= 1e-9 and candidate_pairs < best_pairs
+            ):
+                best_score, best_pairs = candidate_score, candidate_pairs
+        return best_score, best_pairs
+
+    _score, pairs = solve(0, target, 0)
+    return [score_lookup[(available_units[u]["id"], zone_rows[z]["id"])] for u, z in pairs]
+
+
+def build_plan(payload=None, *, scenario=None):
+    """Create deterministic advisory assignments from aggregate synthetic inputs.
+
+    Scenario modifiers are internal catalog definitions, never arbitrary client
+    multipliers. Each available unit and zone can appear at most once in a plan.
     """
     request = validate_request({} if payload is None else payload)
-    weight_total = sum(request[key] for key in ("demand_weight", "coverage_weight", "travel_weight"))
-    weights = {
-        "demand": request["demand_weight"] / weight_total,
-        "coverage": request["coverage_weight"] / weight_total,
-        "travel": request["travel_weight"] / weight_total,
+    config = scenario or {}
+    weight_multipliers = config.get("weight_multipliers", {})
+    weighted = {
+        "demand": request["demand_weight"] * weight_multipliers.get("demand", 1.0),
+        "coverage": request["coverage_weight"] * weight_multipliers.get("coverage", 1.0),
+        "travel": request["travel_weight"] * weight_multipliers.get("travel", 1.0),
     }
+    weight_total = sum(weighted.values())
+    if weight_total <= 0:
+        raise ValidationError("Scenario weights must contain a positive factor.")
+    weights = {key: value / weight_total for key, value in weighted.items()}
 
+    multipliers = config.get("demand_multipliers", {})
     zone_rows = zones()
-    available_units = [unit for unit in units() if unit["status"] == "Available"]
-    max_calls = max(zone["calls_24h"] for zone in zone_rows)
-    max_active = max(1, max(zone["active_calls"] for zone in zone_rows))
+    for zone in zone_rows:
+        multiplier = multipliers.get(zone["id"], 1.0)
+        zone["calls_24h"] = max(0, round(zone["calls_24h"] * multiplier))
+        zone["active_calls"] = max(0, round(zone["active_calls"] * multiplier))
+
+    unavailable = set(config.get("unavailable_unit_ids", ()))
+    available_units = [
+        unit for unit in units()
+        if unit["status"] == "Available" and unit["id"] not in unavailable
+    ]
+    max_calls = max((zone["calls_24h"] for zone in zone_rows), default=1) or 1
+    max_active = max(1, max((zone["active_calls"] for zone in zone_rows), default=0))
     max_distance = math.hypot(100, 100)
 
     candidates = []
@@ -96,7 +153,7 @@ def build_plan(payload=None):
             candidates.append({
                 "unit": unit,
                 "zone": zone,
-                "score": round(score, 1),
+                "score": round(score, 4),
                 "distance": round(distance, 1),
                 "demand_component": round(demand * 100, 1),
                 "coverage_gap_component": round(coverage_gap * 100, 1),
@@ -104,23 +161,19 @@ def build_plan(payload=None):
                 "reasons": reasons,
             })
 
-    candidates.sort(key=lambda row: (-row["score"], row["unit"]["id"], row["zone"]["id"]))
-    used_units = set()
-    used_zones = set()
-    assignments = []
     target = min(request["max_assignments"], len(available_units), len(zone_rows))
-    for row in candidates:
+    selected = _optimal_matching(available_units, zone_rows, candidates, target)
+    assignments = []
+    for row in selected:
         unit = row["unit"]
         zone = row["zone"]
-        if unit["id"] in used_units or zone["id"] in used_zones:
-            continue
         assignments.append({
             "unit_id": unit["id"],
             "callsign": unit["callsign"],
             "zone_id": zone["id"],
             "zone_name": zone["name"],
             "sector": zone["sector"],
-            "score": row["score"],
+            "score": round(row["score"], 1),
             "estimated_distance_units": row["distance"],
             "reasons": row["reasons"],
             "components": {
@@ -129,16 +182,17 @@ def build_plan(payload=None):
                 "proximity": row["proximity_component"],
             },
         })
-        used_units.add(unit["id"])
-        used_zones.add(zone["id"])
-        if len(assignments) == target:
-            break
 
+    average_distance = sum(row["estimated_distance_units"] for row in assignments) / len(assignments) if assignments else 0.0
+    average_gap = sum(row["components"]["coverage_gap"] for row in assignments) / len(assignments) if assignments else 0.0
+    total_score = sum(row["score"] for row in assignments)
+    scenario_id = config.get("id", "baseline")
     return {
-        "plan_id": "SIM-PLAN-001",
+        "plan_id": f"SIM-PLAN-{scenario_id.upper().replace('-', '_')}",
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "mode": "SIMULATION",
         "advisory_only": True,
+        "scenario_id": scenario_id,
         "weights": {key: round(value, 3) for key, value in weights.items()},
         "assignments": assignments,
         "summary": {
@@ -146,11 +200,15 @@ def build_plan(payload=None):
             "available_units_considered": len(available_units),
             "zones_considered": len(zone_rows),
             "unassigned_units": len(available_units) - len(assignments),
+            "total_relative_score": round(total_score, 1),
+            "average_distance_units": round(average_distance, 1),
+            "average_selected_coverage_gap": round(average_gap, 1),
         },
-        "method": "Greedy, deterministic matching over aggregate demand, coverage gap, proximity and shift load.",
+        "method": "Exact dynamic-programming maximum-weight one-to-one matching over aggregate demand, coverage gap, proximity and shift load.",
         "limitations": [
             "Synthetic inputs only; not connected to live systems.",
-            "Scores rank planning options and do not predict crime or individual behaviour.",
-            "A trained human reviewer must assess context before any operational use.",
+            "Scores compare planning options and do not predict crime or individual behaviour.",
+            "Scenario outputs are sensitivity demonstrations, not forecasts or operational instructions.",
+            "A human reviewer must assess context before interpreting any result.",
         ],
     }

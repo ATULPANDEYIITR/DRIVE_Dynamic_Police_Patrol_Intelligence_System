@@ -29,6 +29,25 @@ _ACTIVITY = [
     {"id": "SIM-2405", "time": "07:43", "type": "Road obstruction", "zone_id": "Z-05", "priority": "Elevated", "status": "Assigned"},
 ]
 
+# A synthetic distribution of the same 101 fictional daily service requests.
+# Each row maps to Morning, Afternoon, Evening and Overnight respectively.
+_DEMAND_BY_PERIOD = {
+    "Z-01": [5, 6, 8, 5],
+    "Z-02": [4, 5, 6, 4],
+    "Z-03": [3, 4, 6, 3],
+    "Z-04": [3, 3, 4, 2],
+    "Z-05": [2, 3, 3, 2],
+    "Z-06": [2, 2, 2, 2],
+    "Z-07": [1, 2, 2, 2],
+    "Z-08": [1, 1, 1, 2],
+}
+_PERIODS = [
+    {"id": "morning", "label": "Morning", "window": "06:00–12:00"},
+    {"id": "afternoon", "label": "Afternoon", "window": "12:00–18:00"},
+    {"id": "evening", "label": "Evening", "window": "18:00–00:00"},
+    {"id": "overnight", "label": "Overnight", "window": "00:00–06:00"},
+]
+
 
 def zones():
     """Return a defensive copy of the fictional zone dataset."""
@@ -43,6 +62,31 @@ def units():
 def activity():
     """Return fictional, non-identifying activity samples."""
     return deepcopy(_ACTIVITY)
+
+
+def analytics():
+    """Return synthetic time-band totals and zone-level aggregate distributions."""
+    zone_profiles = []
+    for zone in _ZONES:
+        values = list(_DEMAND_BY_PERIOD[zone["id"]])
+        zone_profiles.append({
+            "zone_id": zone["id"],
+            "zone_name": zone["name"],
+            "calls_by_period": values,
+            "total_calls": sum(values),
+        })
+    period_rows = []
+    for index, period in enumerate(_PERIODS):
+        total = sum(values[index] for values in _DEMAND_BY_PERIOD.values())
+        period_rows.append({**period, "calls": total})
+    return {
+        "mode": "SIMULATION",
+        "synthetic": True,
+        "total_calls": sum(period["calls"] for period in period_rows),
+        "periods": period_rows,
+        "zones": zone_profiles,
+        "notice": "Time bands are a fictional split of the same aggregate 24-hour sample, not observed timestamps.",
+    }
 
 
 def overview():

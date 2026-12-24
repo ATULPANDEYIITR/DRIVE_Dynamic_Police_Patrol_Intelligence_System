@@ -4,7 +4,8 @@ import unittest
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from drive.server import create_server
+from drive.data import analytics
+from drive.server import create_server, dispatch
 
 
 class ApiIntegrationTests(unittest.TestCase):
@@ -51,10 +52,36 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertFalse(body["live_data_connected"])
         self.assertIn("totals", body)
 
+    def test_analytics_periods_reconcile_to_daily_total(self):
+        result = analytics()
+        self.assertEqual(result["total_calls"], 101)
+        self.assertEqual(sum(row["calls"] for row in result["periods"]), 101)
+        self.assertEqual(sum(row["total_calls"] for row in result["zones"]), 101)
+
+    def test_analytics_endpoint(self):
+        status, body = self.get_json("/api/analytics")
+        self.assertEqual(status, 200)
+        self.assertEqual(body["total_calls"], 101)
+
+    def test_scenario_catalog_endpoint(self):
+        status, body = self.get_json("/api/scenarios")
+        self.assertEqual(status, 200)
+        self.assertEqual(len(body["scenarios"]), 5)
+
     def test_plan_endpoint(self):
         status, body = self.post_json("/api/plan", {"max_assignments": 2})
         self.assertEqual(status, 200)
         self.assertEqual(body["summary"]["assignments_created"], 2)
+
+    def test_scenario_comparison_endpoint(self):
+        status, body = self.post_json("/api/scenarios/compare", {"scenarios": ["baseline", "coverage_priority"]})
+        self.assertEqual(status, 200)
+        self.assertEqual(body["scenario_count"], 2)
+
+    def test_invalid_scenario_comparison_returns_400(self):
+        status, body = self.post_json("/api/scenarios/compare", {"scenarios": ["baseline", "unknown"]})
+        self.assertEqual(status, 400)
+        self.assertIn("error", body)
 
     def test_invalid_plan_returns_400(self):
         status, body = self.post_json("/api/plan", {"max_assignments": 99})
@@ -84,6 +111,17 @@ class ApiIntegrationTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as caught:
             urlopen(request, timeout=3)
         self.assertEqual(caught.exception.code, 413)
+
+    def test_missing_content_type_returns_415(self):
+        request = Request(self.base + "/api/plan", data=b"{}", method="POST")
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(request, timeout=3)
+        self.assertEqual(caught.exception.code, 415)
+
+    def test_unknown_dispatch_path_is_not_found(self):
+        status, _content_type, body = dispatch("POST", "/api/admin", {})
+        self.assertEqual(status, 404)
+        self.assertIn("error", body)
 
     def test_dashboard_serves_security_headers(self):
         with urlopen(self.base + "/", timeout=3) as response:
