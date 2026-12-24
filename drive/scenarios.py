@@ -90,6 +90,11 @@ def compare_scenarios(payload=None):
         plan = build_plan(base_request, scenario=config)
         assignments = plan["assignments"]
         selected_zones = [zone_lookup[row["zone_id"]] for row in assignments]
+        demand_multipliers = config["demand_multipliers"]
+        selected_sample_calls = sum(
+            round(zone["calls_24h"] * demand_multipliers.get(zone["id"], 1.0))
+            for zone in selected_zones
+        )
         metrics = {
             "assignments_created": len(assignments),
             "available_units": plan["summary"]["available_units_considered"],
@@ -97,7 +102,7 @@ def compare_scenarios(payload=None):
             "total_relative_score": plan["summary"]["total_relative_score"],
             "average_distance_units": plan["summary"]["average_distance_units"],
             "average_selected_coverage_gap": plan["summary"]["average_selected_coverage_gap"],
-            "selected_zone_sample_calls": sum(zone["calls_24h"] for zone in selected_zones),
+            "selected_zone_sample_calls": selected_sample_calls,
         }
         results.append({
             "id": scenario_id,

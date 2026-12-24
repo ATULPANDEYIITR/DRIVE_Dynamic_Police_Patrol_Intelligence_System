@@ -363,7 +363,7 @@
         scenario.metrics.selected_zone_sample_calls,
       ]);
       const quote = (value) => `"${String(value).replaceAll('"', '""')}"`;
-      content = [columns.join(","), ...rows.map((row) => row.map(quote).join(","))].join("\\r\\n");
+      content = [columns.join(","), ...rows.map((row) => row.map(quote).join(","))].join("\r\n");
       mime = "text/csv;charset=utf-8";
       extension = "csv";
     }

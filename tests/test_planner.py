@@ -1,6 +1,6 @@
 import unittest
 
-from drive.planner import ValidationError, build_plan, validate_request
+from drive.planner import ValidationError, _optimal_matching, build_plan, validate_request
 from drive.scenarios import compare_scenarios, list_scenarios
 
 
@@ -51,6 +51,36 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(reduced["metrics"]["available_units"], 3)
         self.assertEqual(reduced["metrics"]["assignments_created"], 3)
         self.assertNotIn("UNIT-04", [row["unit_id"] for row in reduced["assignments"]])
+
+    def test_optimizer_matches_brute_force_global_optimum(self):
+        units = [{"id": "U1"}, {"id": "U2"}]
+        zones = [{"id": "A"}, {"id": "B"}, {"id": "C"}]
+        matrix = {"U1": {"A": 9, "B": 8, "C": 0}, "U2": {"A": 8, "B": 1, "C": 0}}
+        candidates = [
+            {"unit": unit, "zone": zone, "score": matrix[unit["id"]][zone["id"]]}
+            for unit in units for zone in zones
+        ]
+        selected = _optimal_matching(units, zones, candidates, 2)
+        self.assertEqual(sum(row["score"] for row in selected), 16)
+        self.assertEqual(
+            {(row["unit"]["id"], row["zone"]["id"]) for row in selected},
+            {("U1", "B"), ("U2", "A")},
+        )
+
+    def test_peak_window_metrics_use_scenario_adjusted_volume(self):
+        result = compare_scenarios({
+            "scenarios": ["baseline", "peak_window"],
+            "max_assignments": 4,
+        })
+        peak = result["scenarios"][1]
+        base_calls = {"Z-01": 24, "Z-02": 19, "Z-03": 16, "Z-04": 12,
+                      "Z-05": 10, "Z-06": 8, "Z-07": 7, "Z-08": 5}
+        multipliers = {"Z-01": 1.30, "Z-02": 1.20, "Z-03": 1.15, "Z-04": 1.05}
+        expected = sum(
+            round(base_calls[row["zone_id"]] * multipliers.get(row["zone_id"], 1.0))
+            for row in peak["assignments"]
+        )
+        self.assertEqual(peak["metrics"]["selected_zone_sample_calls"], expected)
 
     def test_scenario_catalog_hides_internal_modifiers(self):
         public = list_scenarios()
