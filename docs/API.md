@@ -71,5 +71,6 @@ Save a comparison by setting `kind` to `comparison` and providing the same param
 - `404`: unknown route.
 - `413`: request body larger than 16 KiB.
 - `415`: POST content type is not `application/json`.
+- `503`: local SQLite workspace is unavailable or cannot be verified.
 
 No endpoint dispatches a unit, connects to live data, or sends information to an external service. Only an explicit workspace save persists a synthetic planning result.
