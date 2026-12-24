@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0d13">
+  <meta name="description" content="DRIVE is a local-first, synthetic-data patrol planning and decision-support simulator.">
+  <title>DRIVE | Patrol Intelligence Simulator</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Primary navigation">
+      <a class="brand" href="#overview" aria-label="DRIVE overview">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="brand-copy"><strong>DRIVE</strong><small>FIELD INTELLIGENCE</small></span>
+      </a>
+      <div class="workspace-switcher">
+        <span class="workspace-icon" aria-hidden="true">D</span>
+        <span><strong>Demo district</strong><small>Simulation workspace</small></span>
+        <span class="chevron" aria-hidden="true">⌄</span>
+      </div>
+      <p class="nav-label">WORKSPACE</p>
+      <nav class="primary-nav">
+        <a class="nav-link active" href="#overview" aria-current="page"><span class="nav-symbol">◫</span> Overview</a>
+        <a class="nav-link" href="#coverage"><span class="nav-symbol">⌖</span> Coverage map</a>
+        <a class="nav-link" href="#planning"><span class="nav-symbol">⇄</span> Patrol planning</a>
+        <a class="nav-link" href="#units"><span class="nav-symbol">▣</span> Unit readiness</a>
+        <a class="nav-link" href="#activity"><span class="nav-symbol">≋</span> Activity log</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="safety-card">
+          <span class="safety-icon" aria-hidden="true">◇</span>
+          <strong>Simulation environment</strong>
+          <p>Fictional aggregate records only. No live dispatch connection.</p>
+          <span class="safety-status"><i></i> ISOLATED SANDBOX</span>
+        </div>
+        <a class="nav-link secondary-link" href="https://github.com/ATULPANDEYIITR/DRIVE_Dynamic_Police_Patrol_Intelligence_System" target="_blank" rel="noopener noreferrer"><span class="nav-symbol">↗</span> Project repository</a>
+        <div class="sidebar-user"><span class="avatar">AP</span><span><strong>Operations analyst</strong><small>Demo account</small></span><span class="user-menu">•••</span></div>
+      </div>
+    </aside>
+
+    <main class="main-content" id="overview">
+      <header class="topbar">
+        <div class="breadcrumb"><span>Workspace</span><span class="crumb-slash">/</span><strong>Overview</strong></div>
+        <div class="topbar-actions">
+          <span class="mode-pill"><i></i> SIMULATION MODE</span>
+          <button class="icon-button" id="refresh-button" type="button" aria-label="Refresh dashboard" title="Refresh dashboard">↻</button>
+          <span class="topbar-date" id="current-date">LOCAL SANDBOX</span>
+        </div>
+      </header>
+
+      <div class="page-wrap">
+        <section class="page-heading">
+          <div>
+            <p class="eyebrow">OPERATIONS / COMMAND OVERVIEW</p>
+            <h1>Patrol intelligence<span class="heading-period">.</span></h1>
+            <p class="page-subtitle">A clear, explainable view of simulated service demand, coverage and unit readiness.</p>
+          </div>
+          <div class="heading-actions">
+            <span class="updated-label"><span class="pulse-dot"></span> <span id="last-updated">Awaiting data</span></span>
+            <button class="button button-primary" id="jump-to-planning" type="button"><span aria-hidden="true">＋</span> Create patrol plan</button>
+          </div>
+        </section>
+
+        <section class="notice-strip" aria-label="Simulation notice">
+          <span class="notice-symbol" aria-hidden="true">ⓘ</span>
+          <p><strong>Sandbox only.</strong> All values are synthetic and zone-aggregated. Recommendations are advisory; no dispatch, enforcement or personnel decisions are made.</p>
+          <span class="notice-tag">NO LIVE FEEDS</span>
+        </section>
+
+        <section class="metric-grid" aria-label="Operational summary">
+          <article class="metric-card">
+            <div class="metric-top"><span>AVAILABLE UNITS</span><span class="metric-icon red-icon">⌖</span></div>
+            <div class="metric-value" id="metric-units">—</div>
+            <div class="metric-foot"><span class="metric-accent">Ready for simulation</span><span id="metric-units-total">of — total</span></div>
+          </article>
+          <article class="metric-card">
+            <div class="metric-top"><span>SERVICE CALLS · 24H</span><span class="metric-icon blue-icon">▤</span></div>
+            <div class="metric-value" id="metric-calls">—</div>
+            <div class="metric-foot"><span>Aggregate, fictional</span><span class="metric-neutral">8 zones</span></div>
+          </article>
+          <article class="metric-card">
+            <div class="metric-top"><span>ACTIVE QUEUE</span><span class="metric-icon amber-icon">◷</span></div>
+            <div class="metric-value" id="metric-queue">—</div>
+            <div class="metric-foot"><span>Open sample requests</span><span class="metric-neutral">Synthetic</span></div>
+          </article>
+          <article class="metric-card">
+            <div class="metric-top"><span>WEIGHTED COVERAGE</span><span class="metric-icon green-icon">◎</span></div>
+            <div class="metric-value" id="metric-coverage">—<small>%</small></div>
+            <div class="metric-foot"><span>Service-demand weighted</span><span class="metric-neutral">Illustrative index</span></div>
+          </article>
+        </section>
+
+        <div class="content-grid">
+          <section class="panel map-panel" id="coverage">
+            <div class="panel-header">
+              <div><p class="eyebrow">SPATIAL OVERVIEW</p><h2>Zone coverage</h2><p class="panel-subtitle">Illustrative district grid · not a geographic map</p></div>
+              <div class="map-legend"><span><i class="legend-dot demand-high"></i> Higher demand</span><span><i class="legend-dot unit-dot"></i> Unit position</span></div>
+            </div>
+            <div class="map-stage" id="map-stage">
+              <div class="map-background-label">SIMULATED DISTRICT / GRID VIEW</div>
+              <svg id="district-map" viewBox="0 0 100 100" role="img" aria-label="Illustrative map showing eight service zones and patrol unit positions">
+                <defs><pattern id="grid-pattern" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M 5 0 L 0 0 0 5" fill="none" stroke="#28303c" stroke-width="0.12" /></pattern></defs>
+                <rect width="100" height="100" fill="url(#grid-pattern)" />
+                <g class="map-roads"><path d="M5 42 C25 32 35 40 52 36 S79 35 95 44"/><path d="M25 5 C33 23 36 34 42 50 S53 73 58 95"/><path d="M4 73 C25 68 37 72 52 61 S81 52 96 58"/><path d="M65 5 C61 24 68 38 72 51 S80 75 91 96"/><path d="M6 18 C26 23 43 17 58 21 S81 18 96 13"/></g>
+                <g id="map-connections"></g><g id="map-zones"></g><g id="map-units"></g>
+              </svg>
+              <div class="map-scale"><span>ZONE GRID</span><span>8 SECTORS</span></div>
+            </div>
+            <div class="map-footer"><span><i class="footer-dot"></i> <span id="map-zone-count">8</span> zones modelled</span><span>Positions are fictional coordinates</span><a href="#planning">Open planning <span aria-hidden="true">→</span></a></div>
+          </section>
+
+          <section class="panel readiness-panel" id="units">
+            <div class="panel-header compact-header"><div><p class="eyebrow">FLEET SNAPSHOT</p><h2>Unit readiness</h2></div><span class="small-counter" id="unit-count-label">— UNITS</span></div>
+            <div class="unit-list" id="unit-list" aria-live="polite"><div class="skeleton-row"></div><div class="skeleton-row"></div><div class="skeleton-row"></div></div>
+            <div class="panel-bottom-link"><a href="#planning">Use available units in a plan <span aria-hidden="true">→</span></a></div>
+          </section>
+        </div>
+
+        <section class="panel planning-panel" id="planning">
+          <div class="panel-header planning-header">
+            <div><p class="eyebrow">DECISION SUPPORT / SANDBOX</p><h2>Dynamic patrol planner</h2><p class="panel-subtitle">Balance aggregate demand, coverage gaps and travel proximity. Every factor remains visible.</p></div>
+            <div class="plan-status"><span class="status-ring"></span><span id="plan-status-text">No plan generated</span></div>
+          </div>
+          <div class="planner-layout">
+            <form class="planner-controls" id="plan-form">
+              <div class="control-heading"><strong>Planning priorities</strong><span>WEIGHTING MODEL</span></div>
+              <label class="range-control" for="demand-weight"><span><b>Aggregate demand</b><em>Service-call volume and open queue</em></span><output id="demand-output" for="demand-weight">55%</output></label>
+              <input id="demand-weight" name="demand_weight" type="range" min="0" max="100" value="55" step="5">
+              <label class="range-control" for="coverage-weight"><span><b>Coverage gap</b><em>Lower existing zone coverage</em></span><output id="coverage-output" for="coverage-weight">30%</output></label>
+              <input id="coverage-weight" name="coverage_weight" type="range" min="0" max="100" value="30" step="5">
+              <label class="range-control" for="travel-weight"><span><b>Travel proximity</b><em>Prefer shorter simulated distance</em></span><output id="travel-output" for="travel-weight">15%</output></label>
+              <input id="travel-weight" name="travel_weight" type="range" min="0" max="100" value="15" step="5">
+              <div class="weight-summary"><span>Relative weighting</span><strong id="weight-total">100%</strong></div>
+              <label class="select-control" for="assignment-count"><span><b>Maximum assignments</b><em>One zone per available unit</em></span><select id="assignment-count" name="max_assignments"><option value="1">1 unit</option><option value="2">2 units</option><option value="3">3 units</option><option value="4" selected>4 units</option><option value="5">5 units</option><option value="6">6 units</option><option value="7">7 units</option><option value="8">8 units</option></select></label>
+              <button class="button button-primary button-wide" id="generate-plan" type="submit"><span aria-hidden="true">✦</span> Generate simulation plan</button>
+              <p class="control-footnote">Weights are normalized automatically. Zero total weight is not allowed.</p>
+            </form>
+            <div class="plan-output" aria-live="polite" aria-atomic="false">
+              <div class="output-empty" id="plan-empty"><div class="empty-orbit"><span>✦</span></div><strong>Your plan will appear here</strong><p>Adjust the three priorities, then generate an advisory plan using the synthetic dataset.</p></div>
+              <div class="output-content hidden" id="plan-content">
+                <div class="output-summary"><div><span class="output-label">LATEST SIMULATION</span><strong id="plan-assignment-count">—</strong><small>suggested assignments</small></div><div class="plan-id" id="plan-id">SIM-PLAN</div></div>
+                <div class="assignment-list" id="assignment-list"></div>
+                <div class="output-actions"><button class="button button-secondary" id="review-plan" type="button">Mark reviewed locally</button><span id="review-note">Review does not dispatch units.</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="method-note"><span class="method-icon">ⓘ</span><span><strong>How to interpret the score:</strong> a relative ranking from the selected aggregate inputs, with a small shift-load penalty. It is not a probability, crime-risk estimate or instruction to deploy.</span></div>
+        </section>
+
+        <div class="lower-grid">
+          <section class="panel demand-panel">
+            <div class="panel-header compact-header"><div><p class="eyebrow">AGGREGATE DISTRIBUTION</p><h2>Service demand by zone</h2></div><span class="small-counter">24H WINDOW</span></div>
+            <div class="demand-chart" id="demand-chart" aria-label="Bar chart of fictional service calls by zone"></div>
+            <div class="chart-foot"><span>Number of sample requests</span><span>Illustrative values only</span></div>
+          </section>
+          <section class="panel activity-panel" id="activity">
+            <div class="panel-header compact-header"><div><p class="eyebrow">RECENT EVENTS</p><h2>Activity stream</h2></div><span class="small-counter">SAMPLE LOG</span></div>
+            <div class="activity-list" id="activity-list"></div>
+            <div class="panel-bottom-link"><span>Fictional, non-identifying entries</span><span class="activity-live"><i></i> STATIC DATASET</span></div>
+          </section>
+        </div>
+
+        <footer class="footer">
+          <div><span class="footer-brand">DRIVE</span><span>Dynamic Patrol Intelligence Simulator</span></div>
+          <div><span>Version 1.0.0</span><span class="footer-separator">·</span><span>Local-first sandbox</span><span class="footer-separator">·</span><a href="https://github.com/ATULPANDEYIITR/DRIVE_Dynamic_Police_Patrol_Intelligence_System/blob/main/docs/SAFETY_AND_PRIVACY.md" target="_blank" rel="noopener noreferrer">Safety & privacy</a></div>
+        </footer>
+      </div>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

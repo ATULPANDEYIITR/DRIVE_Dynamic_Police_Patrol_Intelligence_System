@@ -1,1 +1,175 @@
-# DRIVE_Dynamic_Police_Patrol_Intelligence_System
+# DRIVE | Dynamic Police Patrol Intelligence System
+
+**A local-first, synthetic-data patrol planning simulator with an explainable, human-reviewed workflow.**
+
+DRIVE demonstrates how aggregate service demand, zone coverage gaps, unit proximity and shift load can be combined into transparent planning options. It includes a responsive operations dashboard, a small JSON API, deterministic planning logic and a reproducible test/build workflow.
+
+> **Simulation boundary:** DRIVE ships with fictional aggregate data only. It does not connect to live police or emergency systems, identify or track people, score individuals, or dispatch personnel. Its outputs are advisory demonstrations, not operational instructions.
+
+**Runtime:** Python 3.11+ · C++17 validation target · no third-party Python dependencies · synthetic data only
+
+## What is included
+
+- **Operations dashboard:** unit readiness, simulated service-call totals, a coverage index, sample activity and zone-level demand distribution.
+- **Illustrative grid map:** fictional zone positions and unit markers. It is not a geographic map and contains no real coordinates.
+- **Dynamic planning controls:** adjust aggregate-demand, coverage-gap and travel-proximity weights, then generate advisory assignments.
+- **Explainable results:** each assignment includes a relative score, component values and human-readable reasons.
+- **Input validation:** finite numeric weights, supported fields only, bounded assignment count and a request-body size limit.
+- **Local-first runtime:** Python standard library only, no database, no external API and no third-party runtime package.
+- **Delivery quality:** Python unit and HTTP integration tests, a C++17 validation target, GitHub Actions CI and a hardened local Docker Compose example.
+
+## Quick start
+
+### Requirements
+
+- Python 3.11 or newer.
+- Optional: CMake 3.20+ and a C++17 compiler for the C++ validation target.
+- Optional: Docker Engine and Docker Compose plugin.
+
+No Python package installation is required.
+
+### Run the application
+
+```bash
+python main.py
+```
+
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000).
+
+The application binds to `127.0.0.1` by default. Stop it with `Ctrl+C`.
+
+## How to use the simulator
+
+1. Review the synthetic unit-readiness, service-demand and zone-coverage panels.
+2. Open **Dynamic patrol planner**.
+3. Set the relative priority for aggregate demand, coverage gap and travel proximity. The server normalizes the weights.
+4. Select the maximum number of assignments and generate a simulation plan.
+5. Review each suggested unit/zone pair, its score components and explanation.
+6. Use **Mark reviewed locally** to acknowledge that the result was examined in the current page. This control does not dispatch a unit or create a persistent approval record.
+
+The planner uses only the fixed fictional dataset in `drive/data.py`. The score is a relative ranking aid, not a probability or crime-risk estimate. A human must assess context before interpreting any result.
+
+## Configuration
+
+The server reads these process environment variables:
+
+| Variable | Default | Description |
+|---|---|---|
+| `DRIVE_HOST` | `127.0.0.1` | HTTP bind address |
+| `DRIVE_PORT` | `8000` | TCP port, from 1 to 65535 |
+| `DRIVE_ALLOW_REMOTE` | `0` | Explicit opt-in required for a non-loopback address |
+
+See [`.env.example`](.env.example) for the reference configuration. The server uses only the Python standard library and does not automatically load `.env` files.
+
+For a non-loopback bind, set `DRIVE_ALLOW_REMOTE=1` only behind an authenticated, access-controlled private network. This demo has no authentication and must not be exposed directly to the public internet.
+
+## API
+
+All endpoints are same-origin and return JSON except the static dashboard assets.
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/health` | Health and simulation-mode status |
+| `GET` | `/api/overview` | Aggregate metrics, zones, units and activity |
+| `GET` | `/api/zones` | Fictional zone records |
+| `GET` | `/api/units` | Fictional unit readiness |
+| `GET` | `/api/activity` | Synthetic non-identifying sample events |
+| `POST` | `/api/plan` | Generate advisory assignments |
+
+Example request:
+
+```json
+{
+  "demand_weight": 0.55,
+  "coverage_weight": 0.30,
+  "travel_weight": 0.15,
+  "max_assignments": 4
+}
+```
+
+The three weights must be finite values between `0` and `1`, and at least one must be positive. They are normalized by the planner. `max_assignments` must be an integer between `1` and `8`. Unknown request fields are rejected. Request bodies are limited to 16 KiB.
+
+See [API documentation](docs/API.md) for the response shape and errors.
+
+## Architecture
+
+```text
+web/ (HTML, CSS, JavaScript)
+          |
+     same-origin HTTP
+          |
+drive/server.py (Python HTTP server)
+       /               \\
+read-only API         POST /api/plan
+    |                       |
+drive/data.py         drive/planner.py
+synthetic records     validation + scoring
+                            |
+                     advisory assignments
+```
+
+| Path | Responsibility |
+|---|---|
+| `main.py` | Application entry point |
+| `drive/data.py` | Fictional zones, units and sample activity |
+| `drive/planner.py` | Input validation and explainable allocation logic |
+| `drive/server.py` | HTTP routes, static assets and security headers |
+| `web/` | Responsive dashboard and interactive simulation controls |
+| `tests/` | Planner unit tests and HTTP integration tests |
+| `main.cpp` | C++17 core validation smoke test |
+| `docs/` | Architecture, API, safety and deployment notes |
+
+Read [Architecture](docs/ARCHITECTURE.md) for the scoring method and runtime details.
+
+## Tests and build
+
+Run the Python checks:
+
+```bash
+python -m compileall -q drive main.py tests
+python -m unittest discover -v
+```
+
+Validate the browser JavaScript when Node.js is available:
+
+```bash
+node --check web/app.js
+```
+
+Build and run the C++17 smoke test:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+```
+
+GitHub Actions runs Python tests on Python 3.11, 3.12 and 3.13, JavaScript syntax validation on Node.js 22, and the C++17 build/CTest job.
+
+## Docker Compose
+
+```bash
+docker compose -f compose.yaml up --build
+```
+
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The container uses a non-root user, a read-only root filesystem, dropped Linux capabilities and a loopback-only host port mapping. Stop with:
+
+```bash
+docker compose -f compose.yaml down
+```
+
+See [Deployment](docs/DEPLOYMENT.md) for network and environment details.
+
+## Security, privacy and responsible use
+
+DRIVE deliberately excludes person-level scoring, identity recognition, tracking, predictive policing and autonomous dispatch. The data is fictional and held in memory; nothing is persisted or transmitted to external services. The server uses a static-file allowlist, same-origin API, request-size limit and defensive response headers.
+
+**This is not an operational policing product.** The included server has no authentication, authorization, TLS termination, audit storage or production observability. Do not connect it to live feeds or expose it to public networks. Any real-world adaptation would require a separate legal, privacy, human-rights, security and independent validation process.
+
+- [Safety and privacy boundaries](docs/SAFETY_AND_PRIVACY.md)
+- [Security policy](SECURITY.md)
+- [Contributing guide](CONTRIBUTING.md)
+
+## Project status
+
+Version `1.0.0` is a self-contained demonstration release. It is designed for software prototyping, synthetic-data experimentation and review of transparent allocation trade-offs. It is not certified for operational use.

@@ -1,21 +1,43 @@
 # Operating system
 .DS_Store
 Thumbs.db
+Desktop.ini
 
-# IDE
+# IDE and editor
 .vscode/
 .idea/
+*.swp
+*.swo
 
-# Logs
-*.log
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+ENV/
 
-# Environment files
+# Environment files and secrets
 .env
 .env.*
+!.env.example
 
-# C/C++
+# Logs and runtime output
+*.log
+*.pid
+
+# C/C++ and CMake
 build/
 cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
 *.o
 *.obj
 *.exe
@@ -24,8 +46,7 @@ cmake-build-*/
 *.a
 *.out
 
-# CMake
-CMakeFiles/
-CMakeCache.txt
-cmake_install.cmake
-Makefile
+# Docker / local state
+*.sqlite3
+*.db
+.DS_Store

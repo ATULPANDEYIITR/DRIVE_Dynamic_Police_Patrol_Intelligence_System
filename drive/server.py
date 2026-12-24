@@ -1,0 +1,162 @@
+"""Small standard-library HTTP server for the DRIVE local simulation UI."""
+
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from . import __version__
+from .data import activity, overview, units, zones
+from .planner import ValidationError, build_plan
+
+WEB_ROOT = Path(__file__).resolve().parent.parent / "web"
+MAX_BODY_BYTES = 16_384
+STATIC_FILES = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/index.html": ("index.html", "text/html; charset=utf-8"),
+    "/styles.css": ("styles.css", "text/css; charset=utf-8"),
+    "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/favicon.svg": ("favicon.svg", "image/svg+xml"),
+}
+
+
+def dispatch(method, path, payload=None):
+    """Return ``(status_code, content_type, body)`` for an API request."""
+    if method == "GET":
+        if path == "/api/health":
+            return HTTPStatus.OK, "application/json", {
+                "status": "ok", "application": "DRIVE", "version": __version__,
+                "mode": "SIMULATION", "live_data_connected": False,
+            }
+        if path == "/api/overview":
+            return HTTPStatus.OK, "application/json", overview()
+        if path == "/api/zones":
+            return HTTPStatus.OK, "application/json", {"zones": zones()}
+        if path == "/api/units":
+            return HTTPStatus.OK, "application/json", {"units": units()}
+        if path == "/api/activity":
+            return HTTPStatus.OK, "application/json", {"activity": activity()}
+    elif method == "POST" and path == "/api/plan":
+        try:
+            return HTTPStatus.OK, "application/json", build_plan(payload)
+        except ValidationError as exc:
+            return HTTPStatus.BAD_REQUEST, "application/json", {"error": str(exc)}
+    return HTTPStatus.NOT_FOUND, "application/json", {"error": "Endpoint not found."}
+
+
+def make_handler():
+    class DriveHandler(BaseHTTPRequestHandler):
+        server_version = "DRIVE/1.0"
+        sys_version = ""
+
+        def log_message(self, _format, *_args):
+            # Avoid writing client addresses and request details to routine logs.
+            return
+
+        def _send(self, status, content_type, body, *, cache="no-store"):
+            if isinstance(body, (dict, list)):
+                encoded = json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+            elif isinstance(body, str):
+                encoded = body.encode("utf-8")
+            else:
+                encoded = body
+            self.send_response(int(status))
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(encoded)))
+            self.send_header("Cache-Control", cache)
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+            self.end_headers()
+            self.wfile.write(encoded)
+
+        def do_GET(self):
+            path = urlsplit(self.path).path
+            if path.startswith("/api/"):
+                status, content_type, body = dispatch("GET", path)
+                self._send(status, content_type, body)
+                return
+            static = STATIC_FILES.get(path)
+            if static is None:
+                self._send(HTTPStatus.NOT_FOUND, "application/json", {"error": "Resource not found."})
+                return
+            filename, content_type = static
+            try:
+                content = (WEB_ROOT / filename).read_bytes()
+            except OSError:
+                self._send(HTTPStatus.INTERNAL_SERVER_ERROR, "application/json", {"error": "Static application asset is unavailable."})
+                return
+            self._send(HTTPStatus.OK, content_type, content, cache="no-cache")
+
+        def do_POST(self):
+            path = urlsplit(self.path).path
+            if path != "/api/plan":
+                self._send(HTTPStatus.NOT_FOUND, "application/json", {"error": "Endpoint not found."})
+                return
+            raw_length = self.headers.get("Content-Length", "0")
+            try:
+                length = int(raw_length)
+            except (TypeError, ValueError):
+                self._send(HTTPStatus.BAD_REQUEST, "application/json", {"error": "Invalid Content-Length."})
+                return
+            if length < 0 or length > MAX_BODY_BYTES:
+                self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "application/json", {"error": "Request body is too large."})
+                return
+            raw = self.rfile.read(length)
+            try:
+                payload = json.loads(raw.decode("utf-8")) if raw else {}
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                self._send(HTTPStatus.BAD_REQUEST, "application/json", {"error": "Request body must contain valid UTF-8 JSON."})
+                return
+            status, content_type, body = dispatch("POST", path, payload)
+            self._send(status, content_type, body)
+
+        def do_HEAD(self):
+            path = urlsplit(self.path).path
+            static = STATIC_FILES.get(path)
+            if static is None:
+                self._send(HTTPStatus.NOT_FOUND, "application/json", {"error": "Resource not found."})
+                return
+            filename, content_type = static
+            try:
+                content = (WEB_ROOT / filename).read_bytes()
+            except OSError:
+                self._send(HTTPStatus.INTERNAL_SERVER_ERROR, "application/json", {"error": "Static application asset is unavailable."})
+                return
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(content)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+
+    return DriveHandler
+
+
+def create_server(host="127.0.0.1", port=8000):
+    return ThreadingHTTPServer((host, port), make_handler())
+
+
+def serve():
+    host = os.getenv("DRIVE_HOST", "127.0.0.1").strip()
+    try:
+        port = int(os.getenv("DRIVE_PORT", "8000"))
+    except ValueError as exc:
+        raise SystemExit("DRIVE_PORT must be an integer.") from exc
+    allow_remote = os.getenv("DRIVE_ALLOW_REMOTE", "0").lower() in {"1", "true", "yes"}
+    if host not in {"127.0.0.1", "localhost", "::1"} and not allow_remote:
+        raise SystemExit("Remote binding is disabled. Set DRIVE_ALLOW_REMOTE=1 only behind an authenticated, access-controlled environment.")
+    if not 1 <= port <= 65535:
+        raise SystemExit("DRIVE_PORT must be between 1 and 65535.")
+    server = create_server(host, port)
+    print(f"DRIVE simulation available at http://{host}:{port}")
+    print("SIMULATION ONLY: synthetic aggregate data; no live dispatch or person-level data.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopping DRIVE server...")
+    finally:
+        server.server_close()

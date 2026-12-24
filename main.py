@@ -1,10 +1,7 @@
-"""
-DRIVE_Dynamic_Police_Patrol_Intelligence_System
-"""
+"""Launch the DRIVE local-first patrol planning simulation."""
 
-def main():
-    print("Project initialized successfully.")
+from drive.server import serve
 
 
 if __name__ == "__main__":
-    main()
+    serve()
