@@ -5,6 +5,7 @@
   const svgNS = "http://www.w3.org/2000/svg";
   let dashboard = null;
   let latestAssignments = [];
+  let latestComparison = null;
   let toastTimer = null;
 
   function element(tag, className, text) {
@@ -106,6 +107,24 @@
     });
   }
 
+  function renderTimeBands(analytics) {
+    const chart = byId("time-band-chart");
+    chart.replaceChildren();
+    const max = Math.max(1, ...analytics.periods.map((period) => period.calls));
+    analytics.periods.forEach((period) => {
+      const row = element("div", "time-row");
+      const label = element("div", "time-label");
+      label.append(element("strong", "", period.label), element("small", "", period.window));
+      const track = element("progress", "time-progress");
+      track.max = max;
+      track.value = period.calls;
+      track.setAttribute("aria-label", `${period.label}: ${period.calls} synthetic calls`);
+      row.append(label, track, element("span", "time-value", period.calls));
+      chart.append(row);
+    });
+    byId("time-band-total").textContent = `${formatNumber(analytics.total_calls)} sample calls`;
+  }
+
   function renderMap(zones, units, assignments = []) {
     const zoneLayer = byId("map-zones");
     const unitLayer = byId("map-units");
@@ -194,8 +213,9 @@
   async function loadDashboard() {
     byId("refresh-button").disabled = true;
     try {
-      const data = await api("/api/overview");
+      const [data, analytics] = await Promise.all([api("/api/overview"), api("/api/analytics")]);
       renderOverview(data);
+      renderTimeBands(analytics);
       byId("current-date").textContent = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase();
     } catch (error) {
       showToast(`Dashboard unavailable: ${error.message}`);
@@ -239,6 +259,126 @@
     }
   }
 
+  function renderScenarioComparison(comparison) {
+    latestComparison = comparison;
+    byId("scenario-empty").classList.add("hidden");
+    byId("scenario-results").classList.remove("hidden");
+    byId("scenario-summary").textContent = `${comparison.scenario_count} synthetic cases · generated ${new Date(comparison.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`;
+    byId("scenario-footnote").textContent = comparison.comparison_note;
+    byId("export-scenario-json").disabled = false;
+    byId("export-scenario-csv").disabled = false;
+    const grid = byId("scenario-grid");
+    grid.replaceChildren();
+    comparison.scenarios.forEach((scenario) => {
+      const card = element("article", "scenario-card");
+      const header = element("div", "scenario-card-header");
+      const title = element("h3", "", scenario.name);
+      const code = element("span", "scenario-code", scenario.id.replaceAll("_", " ").toUpperCase());
+      header.append(title, code);
+      card.append(header, element("p", "scenario-description", scenario.description));
+      const metrics = element("div", "scenario-metrics");
+      [
+        ["Assignments", scenario.metrics.assignments_created],
+        ["Available units", scenario.metrics.available_units],
+        ["Avg. grid distance", scenario.metrics.average_distance_units],
+        ["Avg. coverage gap", `${scenario.metrics.average_selected_coverage_gap}%`],
+        ["Relative score total", scenario.metrics.total_relative_score],
+        ["Sample calls in zones", scenario.metrics.selected_zone_sample_calls],
+      ].forEach(([label, value]) => {
+        const item = element("div", "scenario-metric");
+        item.append(element("span", "", label), element("strong", "", value));
+        metrics.append(item);
+      });
+      card.append(metrics);
+      const assignmentList = element("div", "scenario-mini-list");
+      scenario.assignments.slice(0, 3).forEach((assignment) => {
+        const row = element("div", "scenario-mini-row");
+        row.append(element("span", "", assignment.callsign), element("strong", "", assignment.zone_id));
+        assignmentList.append(row);
+      });
+      if (scenario.assignments.length > 3) {
+        assignmentList.append(element("small", "scenario-more", `+${scenario.assignments.length - 3} more assignments`));
+      }
+      if (!scenario.assignments.length) assignmentList.append(element("small", "scenario-more", "No synthetic unit available for this case."));
+      card.append(assignmentList);
+      const view = element("button", "button button-secondary scenario-view", "View allocation on grid");
+      view.type = "button";
+      view.addEventListener("click", () => {
+        latestAssignments = scenario.assignments;
+        if (dashboard) renderMap(dashboard.zones, dashboard.units, latestAssignments);
+        showToast(`${scenario.name} allocation displayed on the illustrative grid.`);
+      });
+      card.append(view);
+      grid.append(card);
+    });
+  }
+
+  async function compareScenarios() {
+    const button = byId("compare-scenarios");
+    button.disabled = true;
+    button.textContent = "Comparing synthetic cases…";
+    byId("scenario-state").textContent = "RUNNING COMPARISON";
+    try {
+      const comparison = await api("/api/scenarios/compare", {
+        method: "POST",
+        body: {
+          demand_weight: Number(byId("demand-weight").value) / 100,
+          coverage_weight: Number(byId("coverage-weight").value) / 100,
+          travel_weight: Number(byId("travel-weight").value) / 100,
+          max_assignments: Number(byId("assignment-count").value),
+        },
+      });
+      renderScenarioComparison(comparison);
+      byId("scenario-state").textContent = "COMPARISON COMPLETE";
+      showToast(`${comparison.scenario_count} what-if cases compared using synthetic inputs.`);
+    } catch (error) {
+      byId("scenario-state").textContent = "COMPARISON FAILED";
+      showToast(error.message);
+    } finally {
+      button.disabled = false;
+      button.innerHTML = 'Compare scenarios <span aria-hidden="true">→</span>';
+    }
+  }
+
+  function downloadScenarioReport(format) {
+    if (!latestComparison) return;
+    let content;
+    let mime;
+    let extension;
+    if (format === "json") {
+      content = JSON.stringify(latestComparison, null, 2);
+      mime = "application/json";
+      extension = "json";
+    } else {
+      const columns = ["scenario_id", "scenario_name", "assignments_created", "available_units", "unassigned_units", "total_relative_score", "average_distance_units", "average_selected_coverage_gap", "selected_zone_sample_calls"];
+      const rows = latestComparison.scenarios.map((scenario) => [
+        scenario.id,
+        scenario.name,
+        scenario.metrics.assignments_created,
+        scenario.metrics.available_units,
+        scenario.metrics.unassigned_units,
+        scenario.metrics.total_relative_score,
+        scenario.metrics.average_distance_units,
+        scenario.metrics.average_selected_coverage_gap,
+        scenario.metrics.selected_zone_sample_calls,
+      ]);
+      const quote = (value) => `"${String(value).replaceAll('"', '""')}"`;
+      content = [columns.join(","), ...rows.map((row) => row.map(quote).join(","))].join("\\r\\n");
+      mime = "text/csv;charset=utf-8";
+      extension = "csv";
+    }
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const anchor = element("a");
+    anchor.href = url;
+    anchor.download = `drive-scenario-comparison-${new Date().toISOString().slice(0, 10)}.${extension}`;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`Scenario report exported as ${extension.toUpperCase()}.`);
+  }
+
   function bindNavigation() {
     document.querySelectorAll(".nav-link[href^='#']").forEach((link) => {
       link.addEventListener("click", () => {
@@ -263,6 +403,9 @@
       updateRange(inputId, outputId);
     });
     byId("plan-form").addEventListener("submit", generatePlan);
+    byId("compare-scenarios").addEventListener("click", compareScenarios);
+    byId("export-scenario-json").addEventListener("click", () => downloadScenarioReport("json"));
+    byId("export-scenario-csv").addEventListener("click", () => downloadScenarioReport("csv"));
     byId("refresh-button").addEventListener("click", loadDashboard);
     bindNavigation();
     loadDashboard();

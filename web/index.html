@@ -27,6 +27,7 @@
         <a class="nav-link active" href="#overview" aria-current="page"><span class="nav-symbol">◫</span> Overview</a>
         <a class="nav-link" href="#coverage"><span class="nav-symbol">⌖</span> Coverage map</a>
         <a class="nav-link" href="#planning"><span class="nav-symbol">⇄</span> Patrol planning</a>
+        <a class="nav-link" href="#scenario-lab"><span class="nav-symbol">◈</span> Scenario lab</a>
         <a class="nav-link" href="#units"><span class="nav-symbol">▣</span> Unit readiness</a>
         <a class="nav-link" href="#activity"><span class="nav-symbol">≋</span> Activity log</a>
       </nav>
@@ -151,11 +152,33 @@
           <div class="method-note"><span class="method-icon">ⓘ</span><span><strong>How to interpret the score:</strong> a relative ranking from the selected aggregate inputs, with a small shift-load penalty. It is not a probability, crime-risk estimate or instruction to deploy.</span></div>
         </section>
 
+        <section class="panel scenario-panel" id="scenario-lab">
+          <div class="panel-header scenario-header">
+            <div><p class="eyebrow">ADVANCED ANALYTICS / WHAT-IF MODELLING</p><h2>Scenario laboratory</h2><p class="panel-subtitle">Compare five curated synthetic cases with the same planning inputs. Inspect trade-offs, not predictions.</p></div>
+            <div class="scenario-actions">
+              <span class="scenario-state" id="scenario-state">READY TO COMPARE</span>
+              <button class="button button-primary" id="compare-scenarios" type="button">Compare scenarios <span aria-hidden="true">→</span></button>
+            </div>
+          </div>
+          <div class="scenario-intro"><span class="scenario-info" aria-hidden="true">ⓘ</span><span>Every case uses fictional zone-level data. Scenario scores are relative to their own assumptions and do not identify a universally best option.</span></div>
+          <div class="scenario-empty" id="scenario-empty"><div class="scenario-empty-mark">◈</div><div><strong>No comparison generated</strong><p>Run the comparison to view baseline, peak service, coverage priority, travel sensitivity and reduced-capacity cases.</p></div></div>
+          <div class="scenario-results hidden" id="scenario-results" aria-live="polite">
+            <div class="scenario-results-top"><span id="scenario-summary">5 synthetic cases compared</span><div class="scenario-export"><button class="button button-secondary" id="export-scenario-json" type="button" disabled>Export JSON</button><button class="button button-secondary" id="export-scenario-csv" type="button" disabled>Export CSV</button></div></div>
+            <div class="scenario-grid" id="scenario-grid"></div>
+            <p class="scenario-footnote" id="scenario-footnote"></p>
+          </div>
+        </section>
+
         <div class="lower-grid">
           <section class="panel demand-panel">
             <div class="panel-header compact-header"><div><p class="eyebrow">AGGREGATE DISTRIBUTION</p><h2>Service demand by zone</h2></div><span class="small-counter">24H WINDOW</span></div>
             <div class="demand-chart" id="demand-chart" aria-label="Bar chart of fictional service calls by zone"></div>
             <div class="chart-foot"><span>Number of sample requests</span><span>Illustrative values only</span></div>
+          </section>
+          <section class="panel time-panel">
+            <div class="panel-header compact-header"><div><p class="eyebrow">SYNTHETIC TIME PROFILE</p><h2>Demand by time band</h2></div><span class="small-counter">24H SAMPLE</span></div>
+            <div class="time-band-chart" id="time-band-chart" aria-label="Synthetic service requests by time band"></div>
+            <div class="chart-foot"><span>Morning · Afternoon · Evening · Overnight</span><span id="time-band-total">— sample calls</span></div>
           </section>
           <section class="panel activity-panel" id="activity">
             <div class="panel-header compact-header"><div><p class="eyebrow">RECENT EVENTS</p><h2>Activity stream</h2></div><span class="small-counter">SAMPLE LOG</span></div>
@@ -166,7 +189,7 @@
 
         <footer class="footer">
           <div><span class="footer-brand">DRIVE</span><span>Dynamic Patrol Intelligence Simulator</span></div>
-          <div><span>Version 1.0.0</span><span class="footer-separator">·</span><span>Local-first sandbox</span><span class="footer-separator">·</span><a href="https://github.com/ATULPANDEYIITR/DRIVE_Dynamic_Police_Patrol_Intelligence_System/blob/main/docs/SAFETY_AND_PRIVACY.md" target="_blank" rel="noopener noreferrer">Safety & privacy</a></div>
+          <div><span>Version 1.1.0</span><span class="footer-separator">·</span><span>Local-first sandbox</span><span class="footer-separator">·</span><a href="https://github.com/ATULPANDEYIITR/DRIVE_Dynamic_Police_Patrol_Intelligence_System/blob/main/docs/SAFETY_AND_PRIVACY.md" target="_blank" rel="noopener noreferrer">Safety & privacy</a></div>
         </footer>
       </div>
     </main>
