@@ -163,6 +163,7 @@ class SimulationStore:
             "title": title,
             "created_at": created_at,
             "result_sha256": result_hash,
+            "previous_hash": previous_hash,
             "event_hash": event_hash,
             "advisory_only": True,
             "mode": "SIMULATION",

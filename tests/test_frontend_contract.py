@@ -70,7 +70,7 @@ class FrontendContractTests(unittest.TestCase):
                 self.assertIn(route, self.javascript)
 
     def test_workspace_history_markup_and_styles_exist(self):
-        self.assertIn("Local workspace", self.html)
+        self.assertIn("LOCAL WORKSPACE", self.html)
         self.assertIn("Save to workspace", self.html)
         self.assertIn(".history-row", self.css)
         self.assertIn(".audit-valid", self.css)
