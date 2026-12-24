@@ -153,7 +153,7 @@ def build_plan(payload=None, *, scenario=None):
             candidates.append({
                 "unit": unit,
                 "zone": zone,
-                "score": round(score, 4),
+                "score": score,
                 "distance": round(distance, 1),
                 "demand_component": round(demand * 100, 1),
                 "coverage_gap_component": round(coverage_gap * 100, 1),
@@ -185,7 +185,7 @@ def build_plan(payload=None, *, scenario=None):
 
     average_distance = sum(row["estimated_distance_units"] for row in assignments) / len(assignments) if assignments else 0.0
     average_gap = sum(row["components"]["coverage_gap"] for row in assignments) / len(assignments) if assignments else 0.0
-    total_score = sum(row["score"] for row in assignments)
+    total_score = sum(row["score"] for row in selected)
     scenario_id = config.get("id", "baseline")
     return {
         "plan_id": f"SIM-PLAN-{scenario_id.upper().replace('-', '_')}",
