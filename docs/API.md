@@ -60,7 +60,7 @@ Save a plan:
 }
 ```
 
-Save a comparison by setting `kind` to `comparison` and providing the same parameters accepted by `POST /api/scenarios/compare`. Titles are required to contain 1–80 characters. A successful save returns HTTP `201` with a run ID and sequence number. Saved records are append-only through this API; no update or delete endpoint is provided.
+Save a comparison by setting `kind` to `comparison` and providing the same parameters accepted by `POST /api/scenarios/compare`. The optional title defaults to "Saved plan" or "Saved comparison"; supplied titles must contain 1–80 characters. A successful save returns HTTP `201` with a run ID and sequence number. Saved records are append-only through this API; no update or delete endpoint is provided.
 
 `GET /api/simulation-runs` accepts `limit` from 1–100 and `offset` from 0–100000. `GET /api/simulation-runs/{run_id}` returns the original parameters and complete result snapshot.
 

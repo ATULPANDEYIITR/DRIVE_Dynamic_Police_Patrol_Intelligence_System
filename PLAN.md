@@ -39,7 +39,7 @@ Deliver a local-first, synthetic-data patrol planning simulator that demonstrate
 - [x] Add bounded run-history listing and immutable detail retrieval for replay.
 - [x] Add result checksums and a linked SHA-256 event chain with verification API.
 - [x] Add dashboard save, browse, replay and integrity-check controls.
-- [x] Add concurrency, restart, tamper-detection and API tests.
+- [x] Add concurrency, restart, tamper-detection, schema-version, explicit-save-only and API failure-path tests.
 - [x] Configure Docker Compose named-volume persistence with a read-only container root filesystem.
 - [ ] Verify the current upgrade's full CI matrix.
 

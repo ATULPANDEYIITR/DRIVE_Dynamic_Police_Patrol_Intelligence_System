@@ -205,7 +205,7 @@
       row.append(main, score);
       list.append(row);
     });
-    renderMap(dashboard.zones, dashboard.units, latestAssignments);
+    if (dashboard) renderMap(dashboard.zones, dashboard.units, latestAssignments);
     byId("review-plan").onclick = () => {
       byId("review-note").textContent = "Reviewed locally · no unit was dispatched.";
       byId("review-plan").disabled = true;

@@ -51,6 +51,8 @@ def dispatch(method, path, payload=None, *, store=None, query=""):
                 return HTTPStatus.OK, "application/json", (store or SimulationStore()).list_runs(limit, offset)
             except (ValueError, TypeError) as exc:
                 return HTTPStatus.BAD_REQUEST, "application/json", {"error": str(exc)}
+            except StoreError:
+                return HTTPStatus.SERVICE_UNAVAILABLE, "application/json", {"error": "Local simulation workspace is unavailable."}
         if path.startswith("/api/simulation-runs/"):
             run_id = path.removeprefix("/api/simulation-runs/")
             if not _RUN_ID_PATTERN.fullmatch(run_id):

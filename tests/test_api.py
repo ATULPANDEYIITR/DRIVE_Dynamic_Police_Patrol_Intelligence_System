@@ -8,6 +8,7 @@ from urllib.request import Request, urlopen
 
 from drive.data import analytics
 from drive.server import create_server, dispatch
+from drive.store import StoreError
 
 
 class ApiIntegrationTests(unittest.TestCase):
@@ -61,6 +62,9 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(detail["run"]["parameters"], {"max_assignments": 2})
 
     def test_history_and_audit_endpoints(self):
+        _status, before = self.get_json("/api/simulation-runs?limit=1")
+        previous_count = before["total"]
+        previous_hash = before["runs"][0]["event_hash"] if before["runs"] else "0" * 64
         first_status, first = self.post_json("/api/simulation-runs", {
             "kind": "plan", "title": "Plan A", "parameters": {},
         })
@@ -71,14 +75,14 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual((first_status, second_status), (201, 201))
         status, history = self.get_json("/api/simulation-runs?limit=1")
         self.assertEqual(status, 200)
-        self.assertEqual(history["total"], 2)
+        self.assertEqual(history["total"], previous_count + 2)
         self.assertEqual(history["runs"][0]["run_id"], second["run"]["run_id"])
         self.assertEqual(history["runs"][0]["run_type"], "comparison")
         status, audit = self.get_json("/api/audit/verify")
         self.assertEqual(status, 200)
         self.assertTrue(audit["valid"])
-        self.assertEqual(audit["checked_events"], 2)
-        self.assertEqual(first["run"]["previous_hash"], "0" * 64)
+        self.assertEqual(audit["checked_events"], previous_count + 2)
+        self.assertEqual(first["run"]["previous_hash"], previous_hash)
         self.assertEqual(second["run"]["previous_hash"], first["run"]["event_hash"])
 
     def test_invalid_saved_run_payload_returns_400(self):
@@ -105,6 +109,32 @@ class ApiIntegrationTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as caught:
             urlopen(request, timeout=3)
         self.assertEqual(caught.exception.code, 400)
+
+    def test_unsaved_plan_does_not_create_history_record(self):
+        _status, before = self.get_json("/api/simulation-runs?limit=1")
+        status, _plan = self.post_json("/api/plan", {"max_assignments": 1})
+        _status, after = self.get_json("/api/simulation-runs?limit=1")
+        self.assertEqual(status, 200)
+        self.assertEqual(after["total"], before["total"])
+
+    def test_history_store_failure_returns_503(self):
+        class UnavailableStore:
+            def list_runs(self, _limit, _offset):
+                raise StoreError("unavailable")
+
+        status, _content_type, body = dispatch(
+            "GET", "/api/simulation-runs", store=UnavailableStore()
+        )
+        self.assertEqual(status, 503)
+        self.assertIn("error", body)
+
+    def test_workspace_has_no_update_or_delete_dispatch_routes(self):
+        for method in ("PUT", "PATCH", "DELETE"):
+            with self.subTest(method=method):
+                status, _content_type, _body = dispatch(
+                    method, "/api/simulation-runs", {}
+                )
+                self.assertEqual(status, 404)
 
     def test_health_endpoint(self):
         status, body = self.get_json("/api/health")

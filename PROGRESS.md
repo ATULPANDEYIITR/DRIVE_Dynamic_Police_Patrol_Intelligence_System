@@ -22,7 +22,7 @@
 - Implemented a standard-library Python API, synthetic domain data, explainable planner, responsive UI, validation and security defaults.
 - Previous release included 19 unit/integration tests, C++17 smoke validation, CI, container files and operational documentation.
 - Advanced upgrade adds exact global matching, five fixed what-if scenarios, synthetic time-band analytics, dashboard scenario cards, grid allocation overlays and JSON/CSV exports.
-- Advanced tests cover brute-force optimality, scenario validation, adjusted peak-window volume, analytics reconciliation, HTTP behavior, SQLite persistence/concurrency/tamper detection and eight static frontend contracts (56 total tests).
+- Advanced tests cover brute-force optimality, scenario validation, adjusted peak-window volume, analytics reconciliation, HTTP behavior, SQLite persistence/concurrency/tamper detection and eight static frontend contracts (60 total tests).
 - Created `backup-before-advanced` at pre-1.1 commit `328828c9bcb08068253e3ffef943c1a8c5adafa1` and `backup-before-workspace` at pre-workspace commit `3eac78323ce92c4a6475bb65bb26537dcf8311b6`; the original `backup-before-agent` snapshot is unchanged.
 - Added an append-only SQLite store with explicit plan/comparison saves, per-result SHA-256, previous-event linkage and replayable run details.
 - Added local history dashboard controls, run replay and integrity verification feedback.

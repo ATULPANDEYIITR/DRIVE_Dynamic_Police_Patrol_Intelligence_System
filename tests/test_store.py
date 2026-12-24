@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 import unittest
 
-from drive.store import SimulationStore, ZERO_HASH
+from drive.store import SimulationStore, StoreError, ZERO_HASH
 
 
 class SimulationStoreTests(unittest.TestCase):
@@ -75,6 +75,13 @@ class SimulationStoreTests(unittest.TestCase):
             self.store.save_run("plan", "   ", {}, {})
         with self.assertRaises(ValueError):
             self.store.save_run("plan", "x" * 81, {}, {})
+
+    def test_database_from_newer_schema_is_rejected(self):
+        newer_path = str(Path(self.workspace.name) / "newer.sqlite3")
+        with sqlite3.connect(newer_path) as connection:
+            connection.execute("PRAGMA user_version = 999")
+        with self.assertRaises(StoreError):
+            SimulationStore(newer_path)
 
     def test_list_limits_are_validated(self):
         for value in (0, 101, True, "20"):
