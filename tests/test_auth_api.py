@@ -101,6 +101,13 @@ class AuthApiIntegrationTests(unittest.TestCase):
         self.assertIn("SameSite=Strict", headers["Set-Cookie"])
         return result["csrf_token"]
 
+    def test_remote_bind_requires_an_administrator_password_hash(self):
+        with self.assertRaises(ValueError):
+            create_server(
+                "0.0.0.0", 0,
+                store_path=Path(self.workspace.name) / "remote-unauthenticated.sqlite3",
+            )
+
     def test_health_and_readiness_remain_public(self):
         for path, key in (("/api/health", "status"), ("/api/ready", "status")):
             status, body, _headers = self.request("GET", path)

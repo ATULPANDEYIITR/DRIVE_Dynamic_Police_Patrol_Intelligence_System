@@ -401,8 +401,9 @@ def make_handler():
                 "Path=/",
                 "HttpOnly",
                 "SameSite=Strict",
-                f"Max-Age={0 if expired else self.server.auth_manager.session_ttl}",
             ]
+            if expired:
+                parts.append("Max-Age=0")
             if self.server.cookie_secure:
                 parts.append("Secure")
             return "; ".join(parts)
