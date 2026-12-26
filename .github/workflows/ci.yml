@@ -54,8 +54,18 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-      - name: Validate Docker Compose configuration
-        run: docker compose -f compose.yaml config --quiet
+      - name: Configure disposable administrator credentials
+        run: |
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          from drive.auth import hash_password
+          print("DRIVE_ADMIN_PASSWORD_HASH=" + hash_password("CI-only-password-for-auth-smoke-test-2026!"))
+          print("DRIVE_ADMIN_USERNAME=ci-admin")
+          print("DRIVE_DOMAIN=drive-ci.example.test")
+          PY
+      - name: Validate Docker Compose configurations
+        run: |
+          docker compose -f compose.yaml config --quiet
+          docker compose -f compose.yaml -f compose.tls.yaml config --quiet
       - name: Build production image
         run: docker build --tag drive-ci:local .
       - name: Run hardened container and verify endpoints
@@ -77,6 +87,9 @@ jobs:
             --memory 256m \
             --cpus 1 \
             --env DRIVE_DB_PATH=/data/drive/drive.sqlite3 \
+            --env DRIVE_ADMIN_PASSWORD_HASH="$DRIVE_ADMIN_PASSWORD_HASH" \
+            --env DRIVE_ADMIN_USERNAME=ci-admin \
+            --env DRIVE_COOKIE_SECURE=0 \
             --mount source=drive-ci-data,target=/data \
             --publish 127.0.0.1:18000:8000 \
             drive-ci:local
@@ -97,6 +110,54 @@ jobs:
           fi
           curl --fail --silent http://127.0.0.1:18000/api/health
           curl --fail --silent http://127.0.0.1:18000/api/ready
+          python3 - <<'PY'
+          import json
+          from http.cookiejar import CookieJar
+          from urllib.error import HTTPError
+          from urllib.request import Request, build_opener, HTTPCookieProcessor
+
+          base = "http://127.0.0.1:18000"
+          client = build_opener(HTTPCookieProcessor(CookieJar()))
+
+          def call(path, method="GET", payload=None, headers=None):
+              data = None if payload is None else json.dumps(payload).encode()
+              request_headers = dict(headers or {})
+              if payload is not None:
+                  request_headers["Content-Type"] = "application/json"
+              request = Request(base + path, data=data, headers=request_headers, method=method)
+              try:
+                  with client.open(request, timeout=3) as response:
+                      return response.status, json.loads(response.read())
+              except HTTPError as error:
+                  return error.code, json.loads(error.read())
+
+          status, state = call("/api/auth/session")
+          assert status == 200 and state["auth_required"] and not state["authenticated"]
+          status, _body = call("/api/overview")
+          assert status == 401
+          status, signed_in = call(
+              "/api/auth/login",
+              "POST",
+              {"username": "ci-admin", "password": "CI-only-password-for-auth-smoke-test-2026!"},
+              {"X-DRIVE-CSRF": state["login_token"]},
+          )
+          assert status == 200 and signed_in["role"] == "administrator"
+          csrf = signed_in["csrf_token"]
+          status, overview = call("/api/overview")
+          assert status == 200 and len(overview["zones"]) == 8
+          status, _body = call("/api/plan", "POST", {"max_assignments": 1})
+          assert status == 403
+          status, plan = call(
+              "/api/plan", "POST", {"max_assignments": 1},
+              {"X-DRIVE-CSRF": csrf},
+          )
+          assert status == 200 and plan["summary"]["assignments_created"] == 1
+          status, _body = call("/api/auth/logout", "POST", {}, {"X-DRIVE-CSRF": csrf})
+          assert status == 200
+          status, _body = call("/api/overview")
+          assert status == 401
+          print("Container authentication, CSRF and logout smoke test passed.")
+          PY
 
   cpp:
     name: C++17 build and test
