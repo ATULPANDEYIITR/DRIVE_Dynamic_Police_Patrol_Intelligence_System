@@ -35,6 +35,24 @@ def dispatch(method, path, payload=None, *, store=None, query=""):
                 "status": "ok", "application": "DRIVE", "version": __version__,
                 "mode": "SIMULATION", "live_data_connected": False,
             }
+        if path == "/api/ready":
+            try:
+                workspace = (store or SimulationStore()).check_ready()
+            except StoreError:
+                return HTTPStatus.SERVICE_UNAVAILABLE, "application/json", {
+                    "status": "not_ready",
+                    "application": "DRIVE",
+                    "version": __version__,
+                    "mode": "SIMULATION",
+                    "workspace": {"status": "unavailable"},
+                }
+            return HTTPStatus.OK, "application/json", {
+                "status": "ready",
+                "application": "DRIVE",
+                "version": __version__,
+                "mode": "SIMULATION",
+                "workspace": workspace,
+            }
         if path == "/api/overview":
             return HTTPStatus.OK, "application/json", overview()
         if path == "/api/analytics":

@@ -45,6 +45,27 @@ class ApiIntegrationTests(unittest.TestCase):
         except HTTPError as error:
             return error.code, json.loads(error.read())
 
+    def test_liveness_and_database_readiness_are_distinct(self):
+        status, health = self.get_json("/api/health")
+        self.assertEqual(status, 200)
+        self.assertEqual(health["status"], "ok")
+
+        status, readiness = self.get_json("/api/ready")
+        self.assertEqual(status, 200)
+        self.assertEqual(readiness["status"], "ready")
+        self.assertEqual(readiness["workspace"]["status"], "available")
+
+        class UnavailableStore:
+            def check_ready(self):
+                raise StoreError("workspace unavailable")
+
+        status, _content_type, body = dispatch(
+            "GET", "/api/ready", store=UnavailableStore()
+        )
+        self.assertEqual(status, 503)
+        self.assertEqual(body["status"], "not_ready")
+        self.assertEqual(body["workspace"]["status"], "unavailable")
+
     def test_save_and_replay_plan_run(self):
         status, saved = self.post_json("/api/simulation-runs", {
             "kind": "plan",
