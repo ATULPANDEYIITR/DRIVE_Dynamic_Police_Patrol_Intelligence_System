@@ -610,7 +610,7 @@
     byId("jump-to-planning").addEventListener("click", () => byId("planning").scrollIntoView({ behavior: "smooth" }));
   }
 
-  function bootstrap() {
+  function initializeDashboard() {
     [
       ["demand-weight", "demand-output"],
       ["coverage-weight", "coverage-output"],
@@ -632,6 +632,17 @@
     loadDashboard();
     loadRunHistory();
     verifyHistory();
+  }
+
+  async function bootstrap() {
+    byId("auth-form").addEventListener("submit", submitLogin);
+    byId("logout-button").addEventListener("click", signOut);
+    try {
+      if (await refreshAuthenticationState()) initializeDashboard();
+    } catch (error) {
+      byId("auth-gate").classList.remove("hidden");
+      byId("auth-status").textContent = "Authentication service unavailable: " + error.message;
+    }
   }
 
   document.addEventListener("DOMContentLoaded", bootstrap, { once: true });
