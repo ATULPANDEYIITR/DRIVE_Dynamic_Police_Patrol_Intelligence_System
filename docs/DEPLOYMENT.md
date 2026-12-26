@@ -42,7 +42,7 @@ docker compose -f compose.yaml up --build -d
 docker compose -f compose.yaml ps
 ```
 
-Open http://127.0.0.1:8000. The host port is published only on loopback. The image runs as an unprivileged user with a read-only root filesystem, a bounded PID count, memory/CPU limits, dropped Linux capabilities, no-new-privileges and a named data volume at /data. The container receives a 30-second stop grace period so the SIGTERM handler can finish cleanly.
+Open http://127.0.0.1:8000. The host port is published only on loopback. The image runs as an unprivileged user with a read-only root filesystem, a bounded PID count, memory/CPU limits, dropped Linux capabilities, no-new-privileges and a named data volume at /data. The container receives a 30-second stop grace period so the SIGTERM handler can finish cleanly. On shutdown, DRIVE stops accepting new requests and waits for active request workers to finish; request socket timeouts bound clients that stop sending data.
 
 To stop:
 
