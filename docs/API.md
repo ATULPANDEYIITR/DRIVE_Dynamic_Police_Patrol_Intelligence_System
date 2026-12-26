@@ -4,7 +4,8 @@ All routes are same-origin. Responses use JSON unless noted otherwise. The serve
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/health` | Health and simulation-mode status |
+| GET | `/api/health` | Liveness: confirms the HTTP application is running |
+| GET | `/api/ready` | Readiness: verifies the SQLite workspace and supported schema |
 | GET | `/api/overview` | Aggregate metrics, zones, units and sample activity |
 | GET | `/api/analytics` | Synthetic demand distribution by time band and zone |
 | GET | `/api/scenarios` | Public catalog of curated simulation cases |
@@ -44,6 +45,8 @@ The response contains per-scenario normalized weights, assignments, average simu
 ## Persistent simulation workspace
 
 The workspace uses a local SQLite database selected by `DRIVE_DB_PATH` (default `instance/drive.sqlite3`). Run history is local to the machine hosting DRIVE; the API does not synchronize records or expose a multi-user workspace.
+
+`GET /api/health` is a liveness check and does not depend on SQLite. `GET /api/ready` checks that the workspace database can be queried and that its schema version is supported. It returns HTTP `503` with `status: not_ready` when the workspace is unavailable.
 
 Save a plan:
 

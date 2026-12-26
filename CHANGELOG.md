@@ -2,6 +2,16 @@
 
 All notable changes to DRIVE are documented here.
 
+## [1.2.1] - 2026-12-26
+
+### Fixed
+- Keep shared in-memory SQLite state alive across the store's short-lived operation connections.
+- Expose a readiness endpoint that verifies workspace database access and schema compatibility.
+- Point the Docker Compose health check at readiness rather than liveness.
+
+### Tests
+- Add regression coverage for in-memory persistence, incompatible workspace schemas and readiness failure responses.
+
 ## [1.2.0] - 2026-12-24
 
 ### Added

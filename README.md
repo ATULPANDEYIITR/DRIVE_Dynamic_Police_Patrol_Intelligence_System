@@ -21,7 +21,7 @@ DRIVE demonstrates how aggregate service demand, zone coverage gaps, unit proxim
 - **Explainable results:** each assignment includes a relative score, component values and human-readable reasons.
 - **Input validation:** finite numeric weights, supported fields only, bounded assignment count and a request-body size limit.
 - **Local-first runtime:** Python standard library only, SQLite persistence, no external API and no third-party runtime package.
-- **Delivery quality:** 60 Python unit, HTTP integration, persistence and frontend contract tests, a C++17 validation target, GitHub Actions CI and a hardened local Docker Compose example.
+- **Delivery quality:** 63 Python unit, HTTP integration, persistence and frontend contract tests, a C++17 validation target, GitHub Actions CI and a hardened local Docker Compose example.
 
 ## Quick start
 
@@ -79,7 +79,8 @@ All endpoints are same-origin and return JSON except the static dashboard assets
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/api/health` | Health and simulation-mode status |
+| `GET` | `/api/health` | Application liveness |
+| `GET` | `/api/ready` | SQLite workspace readiness |
 | `GET` | `/api/overview` | Aggregate metrics, zones, units and activity |
 | `GET` | `/api/analytics` | Synthetic demand distribution by time band and zone |
 | `GET` | `/api/scenarios` | Public catalog of curated what-if cases |
@@ -193,4 +194,4 @@ DRIVE deliberately excludes person-level scoring, identity recognition, tracking
 
 ## Project status
 
-Version `1.2.0` adds a persistent local simulation workspace to the advanced self-contained demonstration. It is designed for software prototyping, synthetic-data experimentation and review of transparent allocation trade-offs. It is not certified for operational use.
+Version `1.2.1` adds workspace readiness checks and reliable in-memory SQLite support to the persistent local simulation workspace to the advanced self-contained demonstration. It is designed for software prototyping, synthetic-data experimentation and review of transparent allocation trade-offs. It is not certified for operational use.

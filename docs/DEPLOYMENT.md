@@ -19,6 +19,12 @@ Open `http://127.0.0.1:8000`. The default bind is loopback-only.
 
 The application reads process environment variables directly. The default database parent directory is created automatically. Only explicitly saved synthetic runs and their parameters are persisted. `.env.example` is a reference template; the standard-library server does not automatically parse `.env` files.
 
+## Health and readiness
+
+- `GET /api/health` is a liveness check. It confirms the HTTP process is responding.
+- `GET /api/ready` is a readiness check. It verifies that the configured SQLite workspace is queryable and uses the supported schema version.
+- Docker Compose uses `/api/ready` for its container health check, so an unavailable or incompatible workspace is reported as unhealthy rather than being hidden by a successful liveness response.
+
 ## Docker Compose
 
 ```bash
