@@ -3,6 +3,7 @@
 from collections import deque
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.cookies import SimpleCookie
 import json
 import logging
 import math
@@ -16,6 +17,7 @@ import time
 from urllib.parse import parse_qs, urlsplit
 
 from . import __version__
+from .auth import AuthenticationError, SessionManager
 from .data import activity, analytics, overview, units, zones
 from .planner import ValidationError, build_plan
 from .scenarios import compare_scenarios, list_scenarios
@@ -24,6 +26,8 @@ from .store import SimulationStore, StoreError
 WEB_ROOT = Path(__file__).resolve().parent.parent / "web"
 MAX_BODY_BYTES = 16_384
 POST_ENDPOINTS = frozenset({"/api/plan", "/api/scenarios/compare", "/api/simulation-runs"})
+AUTH_POST_ENDPOINTS = frozenset({"/api/auth/login", "/api/auth/logout"})
+AUTH_PUBLIC_GET_ENDPOINTS = frozenset({"/api/auth/session"})
 _RUN_ID_PATTERN = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -289,11 +293,60 @@ def make_handler():
                 {"error": "Internal server error.", "request_id": self.request_id},
             )
 
+        def _cookie(self, name):
+            cookie = SimpleCookie()
+            try:
+                cookie.load(self.headers.get("Cookie", ""))
+            except Exception:
+                return None
+            morsel = cookie.get(name)
+            return morsel.value if morsel is not None else None
+
+        def _auth_session(self):
+            manager = self.server.auth_manager
+            if not manager.enabled:
+                self._send(HTTPStatus.OK, "application/json", {
+                    "auth_required": False,
+                    "authenticated": True,
+                    "username": "Local operator",
+                    "role": "local",
+                    "csrf_token": None,
+                })
+                return
+            session_token = self._cookie("drive_session")
+            session = manager.get_session(session_token)
+            if session is None:
+                self._send(HTTPStatus.OK, "application/json", {
+                    "auth_required": True,
+                    "authenticated": False,
+                    "login_token": manager.issue_login_token(),
+                })
+                return
+            self._send(HTTPStatus.OK, "application/json", {
+                "auth_required": True,
+                "authenticated": True,
+                "username": session["username"],
+                "role": session["role"],
+                "csrf_token": session["csrf_token"],
+                "expires_in": manager.session_ttl,
+            })
+
         def do_GET(self):
             try:
                 parsed = urlsplit(self.path)
                 path = parsed.path
                 if path.startswith("/api/"):
+                    if path == "/api/auth/session":
+                        self._auth_session()
+                        return
+                    manager = self.server.auth_manager
+                    if manager.enabled and path not in {"/api/health", "/api/ready"}:
+                        if manager.get_session(self._cookie("drive_session")) is None:
+                            self._send(HTTPStatus.UNAUTHORIZED, "application/json", {
+                                "error": "Administrator sign-in is required.",
+                                "auth_required": True,
+                            })
+                            return
                     status, content_type, body = dispatch(
                         "GET", path, store=self.server.store, query=parsed.query
                     )
@@ -313,11 +366,130 @@ def make_handler():
             except Exception:
                 self._unexpected_error()
 
+        def _read_json_payload(self):
+            content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+            if content_type != "application/json":
+                self._send(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "application/json", {"error": "Content-Type must be application/json."})
+                return None, False
+            if self.headers.get("Transfer-Encoding"):
+                self._send(HTTPStatus.BAD_REQUEST, "application/json", {"error": "Transfer-Encoding is not supported."})
+                return None, False
+            lengths = self.headers.get_all("Content-Length", [])
+            if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdecimal():
+                self._send(HTTPStatus.BAD_REQUEST, "application/json", {"error": "A single valid Content-Length is required."})
+                return None, False
+            if len(lengths[0]) > len(str(MAX_BODY_BYTES)):
+                self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "application/json", {"error": "Request body is too large."})
+                return None, False
+            length = int(lengths[0])
+            if length > MAX_BODY_BYTES:
+                self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "application/json", {"error": "Request body is too large."})
+                return None, False
+            raw = self.rfile.read(length)
+            if len(raw) != length:
+                self._send(HTTPStatus.BAD_REQUEST, "application/json", {"error": "Request body is incomplete."})
+                return None, False
+            try:
+                return (json.loads(raw.decode("utf-8")) if raw else {}), True
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                self._send(HTTPStatus.BAD_REQUEST, "application/json", {"error": "Request body must contain valid UTF-8 JSON."})
+                return None, False
+
+        def _session_cookie(self, token, *, expired=False):
+            parts = [
+                f"drive_session={token}",
+                "Path=/",
+                "HttpOnly",
+                "SameSite=Strict",
+                f"Max-Age={0 if expired else self.server.auth_manager.session_ttl}",
+            ]
+            if self.server.cookie_secure:
+                parts.append("Secure")
+            return "; ".join(parts)
+
         def do_POST(self):
             try:
                 path = urlsplit(self.path).path
-                if path not in POST_ENDPOINTS:
+                if path not in POST_ENDPOINTS and path not in AUTH_POST_ENDPOINTS:
                     self._send(HTTPStatus.NOT_FOUND, "application/json", {"error": "Endpoint not found."})
+                    return
+
+                if self.server.public_origin and self.headers.get("Origin") != self.server.public_origin:
+                    self._send(HTTPStatus.FORBIDDEN, "application/json", {"error": "Request origin is not allowed."})
+                    return
+
+                manager = self.server.auth_manager
+                session_token = self._cookie("drive_session")
+                session = manager.get_session(session_token) if manager.enabled else None
+
+                if path == "/api/auth/login":
+                    if not manager.enabled:
+                        self._send(HTTPStatus.NOT_FOUND, "application/json", {"error": "Authentication is not configured."})
+                        return
+                    allowed, retry_after = self.server.login_rate_limiter.allow(self.client_address[0])
+                    if not allowed:
+                        self._send(
+                            HTTPStatus.TOO_MANY_REQUESTS,
+                            "application/json",
+                            {"error": "Sign-in limit exceeded. Retry later."},
+                            headers={"Retry-After": retry_after},
+                        )
+                        return
+                    if not manager.consume_login_token(self.headers.get("X-DRIVE-CSRF")):
+                        self._send(HTTPStatus.FORBIDDEN, "application/json", {"error": "Sign-in security token is missing or expired."})
+                        return
+                    payload, valid = self._read_json_payload()
+                    if not valid:
+                        return
+                    if (
+                        not isinstance(payload, dict)
+                        or set(payload) != {"username", "password"}
+                        or not isinstance(payload.get("username"), str)
+                        or not isinstance(payload.get("password"), str)
+                        or len(payload["username"]) > 128
+                        or len(payload["password"]) > 1024
+                    ):
+                        self._send(HTTPStatus.BAD_REQUEST, "application/json", {"error": "Provide a valid username and password."})
+                        return
+                    try:
+                        token, identity = manager.authenticate(payload["username"], payload["password"])
+                    except AuthenticationError:
+                        self._send(HTTPStatus.UNAUTHORIZED, "application/json", {"error": "Invalid username or password."})
+                        return
+                    self._send(
+                        HTTPStatus.OK,
+                        "application/json",
+                        {
+                            "authenticated": True,
+                            "username": identity["username"],
+                            "role": identity["role"],
+                            "csrf_token": identity["csrf_token"],
+                            "expires_in": identity["expires_in"],
+                        },
+                        headers={"Set-Cookie": self._session_cookie(token)},
+                    )
+                    return
+
+                if manager.enabled:
+                    if session is None:
+                        self._send(HTTPStatus.UNAUTHORIZED, "application/json", {
+                            "error": "Administrator sign-in is required.",
+                            "auth_required": True,
+                        })
+                        return
+                    if not manager.validate_csrf(session, self.headers.get("X-DRIVE-CSRF")):
+                        self._send(HTTPStatus.FORBIDDEN, "application/json", {"error": "Request security token is missing or invalid."})
+                        return
+
+                if path == "/api/auth/logout":
+                    if manager.enabled:
+                        manager.revoke(session_token)
+                    self._send(
+                        HTTPStatus.OK,
+                        "application/json",
+                        {"logged_out": True},
+                        headers={"Set-Cookie": self._session_cookie("", expired=True)},
+                    )
                     return
 
                 allowed, retry_after = self.server.rate_limiter.allow(self.client_address[0])
@@ -330,32 +502,8 @@ def make_handler():
                     )
                     return
 
-                content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
-                if content_type != "application/json":
-                    self._send(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "application/json", {"error": "Content-Type must be application/json."})
-                    return
-                if self.headers.get("Transfer-Encoding"):
-                    self._send(HTTPStatus.BAD_REQUEST, "application/json", {"error": "Transfer-Encoding is not supported."})
-                    return
-                lengths = self.headers.get_all("Content-Length", [])
-                if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdecimal():
-                    self._send(HTTPStatus.BAD_REQUEST, "application/json", {"error": "A single valid Content-Length is required."})
-                    return
-                if len(lengths[0]) > len(str(MAX_BODY_BYTES)):
-                    self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "application/json", {"error": "Request body is too large."})
-                    return
-                length = int(lengths[0])
-                if length < 0 or length > MAX_BODY_BYTES:
-                    self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "application/json", {"error": "Request body is too large."})
-                    return
-                raw = self.rfile.read(length)
-                if len(raw) != length:
-                    self._send(HTTPStatus.BAD_REQUEST, "application/json", {"error": "Request body is incomplete."})
-                    return
-                try:
-                    payload = json.loads(raw.decode("utf-8")) if raw else {}
-                except (UnicodeDecodeError, json.JSONDecodeError):
-                    self._send(HTTPStatus.BAD_REQUEST, "application/json", {"error": "Request body must contain valid UTF-8 JSON."})
+                payload, valid = self._read_json_payload()
+                if not valid:
                     return
                 status, response_type, body = dispatch(
                     "POST", path, payload, store=self.server.store
@@ -391,6 +539,12 @@ def create_server(
     max_workers=32,
     request_timeout=10,
     post_rate_limit=120,
+    auth_password_hash=None,
+    auth_username="admin",
+    cookie_secure=False,
+    public_origin=None,
+    login_rate_limit=5,
+    session_ttl=1800,
 ):
     server = BoundedThreadingHTTPServer(
         (host, port), make_handler(), max_workers=max_workers,
@@ -399,6 +553,24 @@ def create_server(
     try:
         server.store = SimulationStore(store_path)
         server.rate_limiter = SlidingWindowRateLimiter(post_rate_limit)
+        server.login_rate_limiter = SlidingWindowRateLimiter(login_rate_limit, 900)
+        server.auth_manager = SessionManager(
+            auth_password_hash,
+            username=auth_username,
+            session_ttl=session_ttl,
+        )
+        server.cookie_secure = bool(cookie_secure)
+        server.public_origin = public_origin.rstrip("/") if public_origin else None
+        if server.cookie_secure and not server.public_origin:
+            raise ValueError("DRIVE_COOKIE_SECURE requires DRIVE_PUBLIC_ORIGIN.")
+        if server.public_origin:
+            origin = urlsplit(server.public_origin)
+            if origin.scheme != "https" or not origin.netloc or origin.path or origin.query or origin.fragment:
+                raise ValueError("DRIVE_PUBLIC_ORIGIN must be an HTTPS origin without a path.")
+            if not server.cookie_secure:
+                raise ValueError("DRIVE_PUBLIC_ORIGIN requires DRIVE_COOKIE_SECURE=1.")
+        if host not in {"127.0.0.1", "localhost", "::1"} and not server.auth_manager.enabled:
+            raise ValueError("Non-loopback binding requires DRIVE_ADMIN_PASSWORD_HASH.")
     except Exception:
         server.server_close()
         raise
@@ -417,9 +589,15 @@ def serve():
         max_workers = int(os.getenv("DRIVE_MAX_WORKERS", "32"))
         request_timeout = float(os.getenv("DRIVE_REQUEST_TIMEOUT", "10"))
         post_rate_limit = int(os.getenv("DRIVE_POST_RATE_LIMIT", "120"))
+        login_rate_limit = int(os.getenv("DRIVE_LOGIN_RATE_LIMIT", "5"))
+        session_ttl = int(os.getenv("DRIVE_SESSION_TTL", "1800"))
     except ValueError as exc:
-        raise SystemExit("DRIVE_PORT, DRIVE_MAX_WORKERS, DRIVE_REQUEST_TIMEOUT and DRIVE_POST_RATE_LIMIT must be numeric.") from exc
+        raise SystemExit("DRIVE_PORT, DRIVE_MAX_WORKERS, DRIVE_REQUEST_TIMEOUT, DRIVE_POST_RATE_LIMIT, DRIVE_LOGIN_RATE_LIMIT and DRIVE_SESSION_TTL must be numeric.") from exc
     allow_remote = os.getenv("DRIVE_ALLOW_REMOTE", "0").lower() in {"1", "true", "yes"}
+    auth_password_hash = os.getenv("DRIVE_ADMIN_PASSWORD_HASH") or None
+    auth_username = os.getenv("DRIVE_ADMIN_USERNAME", "admin")
+    cookie_secure = os.getenv("DRIVE_COOKIE_SECURE", "0").lower() in {"1", "true", "yes"}
+    public_origin = os.getenv("DRIVE_PUBLIC_ORIGIN", "").strip() or None
     if host not in {"127.0.0.1", "localhost", "::1"} and not allow_remote:
         raise SystemExit("Remote binding is disabled. Set DRIVE_ALLOW_REMOTE=1 only behind an authenticated, access-controlled environment.")
     if not 1 <= port <= 65535:
@@ -430,10 +608,23 @@ def serve():
         raise SystemExit("DRIVE_REQUEST_TIMEOUT must be greater than zero.")
     if not 1 <= post_rate_limit <= 10000:
         raise SystemExit("DRIVE_POST_RATE_LIMIT must be between 1 and 10000.")
+    if not 1 <= login_rate_limit <= 100:
+        raise SystemExit("DRIVE_LOGIN_RATE_LIMIT must be between 1 and 100.")
+    if not 60 <= session_ttl <= 86400:
+        raise SystemExit("DRIVE_SESSION_TTL must be between 60 and 86400 seconds.")
+    if host not in {"127.0.0.1", "localhost", "::1"} and not auth_password_hash:
+        raise SystemExit("Non-loopback binding requires DRIVE_ADMIN_PASSWORD_HASH.")
+    if cookie_secure and not public_origin:
+        raise SystemExit("DRIVE_COOKIE_SECURE=1 requires DRIVE_PUBLIC_ORIGIN.")
+    if public_origin and not cookie_secure:
+        raise SystemExit("DRIVE_PUBLIC_ORIGIN requires DRIVE_COOKIE_SECURE=1.")
 
     server = create_server(
         host, port, max_workers=max_workers,
         request_timeout=request_timeout, post_rate_limit=post_rate_limit,
+        auth_password_hash=auth_password_hash, auth_username=auth_username,
+        cookie_secure=cookie_secure, public_origin=public_origin,
+        login_rate_limit=login_rate_limit, session_ttl=session_ttl,
     )
     signal.signal(signal.SIGTERM, _termination_signal)
     LOGGER.info(json.dumps({
@@ -444,6 +635,8 @@ def serve():
         "port": port,
         "max_workers": max_workers,
         "post_rate_limit_per_minute": post_rate_limit,
+        "authentication_enabled": server.auth_manager.enabled,
+        "cookie_secure": server.cookie_secure,
         "mode": "SIMULATION",
     }))
     print(f"DRIVE simulation available at http://{host}:{port}")
