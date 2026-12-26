@@ -26,6 +26,7 @@
 
   let csrfToken = null;
   let authRequired = false;
+  let dashboardInitialized = false;
 
   async function api(path, options = {}) {
     const method = String(options.method || "GET").toUpperCase();
@@ -116,12 +117,10 @@
       initializeDashboard();
     } catch (error) {
       status.textContent = error.message;
-      if (error.status === 403) {
-        fetch("/api/auth/session", { cache: "no-store", credentials: "same-origin" })
-          .then((response) => response.json())
-          .then((state) => { csrfToken = state.login_token || null; })
-          .catch(() => {});
-      }
+      fetch("/api/auth/session", { cache: "no-store", credentials: "same-origin" })
+        .then((response) => response.json())
+        .then((state) => { csrfToken = state.login_token || null; })
+        .catch(() => {});
     } finally {
       button.disabled = false;
     }
@@ -611,6 +610,8 @@
   }
 
   function initializeDashboard() {
+    if (dashboardInitialized) return;
+    dashboardInitialized = true;
     [
       ["demand-weight", "demand-output"],
       ["coverage-weight", "coverage-output"],

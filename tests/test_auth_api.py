@@ -199,6 +199,7 @@ class AuthApiIntegrationTests(unittest.TestCase):
             store_path=Path(self.workspace.name) / "limited.sqlite3",
             auth_password_hash=self.password_hash,
             auth_username="operator",
+            cookie_secure=True,
             public_origin="https://drive.example.test",
             login_rate_limit=1,
         )

@@ -76,8 +76,12 @@ def verify_password(password: str, encoded_hash: str) -> bool:
         return False
     if not isinstance(password, str) or len(password) > PASSWORD_MAX_LENGTH:
         password = "\0" * PASSWORD_MIN_LENGTH
+    try:
+        password_bytes = password.encode("utf-8")
+    except UnicodeEncodeError:
+        password_bytes = b"invalid-unicode-password"
     actual = hashlib.pbkdf2_hmac(
-        "sha256", password.encode("utf-8"), salt, iterations, dklen=len(expected)
+        "sha256", password_bytes, salt, iterations, dklen=len(expected)
     )
     return hmac.compare_digest(actual, expected)
 
@@ -147,9 +151,12 @@ class SessionManager:
         """Validate credentials and create a new administrator session."""
         if not self.enabled:
             raise AuthenticationError("Authentication is not configured.")
-        valid_username = (
-            isinstance(username, str)
-            and hmac.compare_digest(username.encode("utf-8"), self.username.encode("utf-8"))
+        try:
+            username_bytes = username.encode("utf-8") if isinstance(username, str) else b""
+        except UnicodeEncodeError:
+            username_bytes = b"invalid-unicode-username"
+        valid_username = hmac.compare_digest(
+            username_bytes, self.username.encode("utf-8")
         )
         valid_password = verify_password(password, self.password_hash)
         if not (valid_username and valid_password):
