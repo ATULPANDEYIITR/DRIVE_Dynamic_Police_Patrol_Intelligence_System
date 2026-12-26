@@ -1,7 +1,9 @@
 """Persistence, concurrency and local hash-chain tests."""
 
 from concurrent.futures import ThreadPoolExecutor
+import os
 import sqlite3
+import stat
 import tempfile
 from pathlib import Path
 import unittest
@@ -43,6 +45,11 @@ class SimulationStoreTests(unittest.TestCase):
             connection.execute("PRAGMA user_version = 999")
         with self.assertRaises(StoreError):
             self.store.check_ready()
+
+    @unittest.skipUnless(os.name == "posix", "POSIX file permissions only")
+    def test_workspace_database_file_is_owner_only(self):
+        mode = stat.S_IMODE(Path(self.database_path).stat().st_mode)
+        self.assertEqual(mode, 0o600)
 
     def test_round_trip_survives_store_reinitialization(self):
         saved = self.save("Round trip")

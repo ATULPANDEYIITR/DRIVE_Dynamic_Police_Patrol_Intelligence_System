@@ -53,9 +53,14 @@ class SimulationStore:
             )
         else:
             target = Path(self.path).expanduser()
-            target.parent.mkdir(parents=True, exist_ok=True)
+            target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             self.path = str(target)
         self._initialize()
+        if self._memory_uri is None and os.name == "posix":
+            try:
+                Path(self.path).chmod(0o600)
+            except OSError as exc:
+                raise StoreError("Workspace file permissions could not be restricted.") from exc
 
     def _connect(self):
         connection = sqlite3.connect(
@@ -67,6 +72,9 @@ class SimulationStore:
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA busy_timeout = 5000")
         connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("PRAGMA synchronous = FULL")
+        connection.execute("PRAGMA secure_delete = ON")
+        connection.execute("PRAGMA trusted_schema = OFF")
         return connection
 
     def _initialize(self):
