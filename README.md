@@ -23,7 +23,9 @@ DRIVE demonstrates how aggregate service demand, zone coverage gaps, unit proxim
 - **Local-first runtime:** Python standard library only, SQLite persistence, no external API and no third-party runtime package.
 - **Operations toolkit:** verified SQLite backup/restore, SHA-256 event-chain verification, owner-only database permissions on POSIX systems, and online backups using SQLite's backup API.
 - **HTTP resilience:** bounded request concurrency, configurable per-client write rate limits, request timeouts, request IDs and structured response logs.
-- **Delivery quality:** 77 Python unit, HTTP integration, persistence, maintenance and frontend contract tests, a C++17 validation target, GitHub Actions CI and a hardened local Docker Compose example.
+- **Administrator access:** PBKDF2-SHA256 password hashes, bounded server-side sessions, administrator-only API access, one-use pre-login tokens, CSRF protection and sign-in throttling.
+- **TLS deployment:** optional Caddy reverse-proxy profile with HTTPS, secure session cookies and configured-origin validation.
+- **Delivery quality:** 99 Python unit, HTTP integration, persistence, maintenance, authentication and frontend contract tests, a C++17 validation target, GitHub Actions CI and hardened Docker Compose profiles.
 
 ## Quick start
 
@@ -43,7 +45,15 @@ python main.py
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000).
 
-The application binds to `127.0.0.1` by default. Stop it with `Ctrl+C`.
+The application binds to `127.0.0.1` by default. Without `DRIVE_ADMIN_PASSWORD_HASH`, direct local development remains loopback-only. To enable the sign-in screen locally, generate a password hash and export it before starting:
+
+```powershell
+$env:DRIVE_ADMIN_USERNAME = "admin"
+$env:DRIVE_ADMIN_PASSWORD_HASH = (py -3.12 -m drive.auth hash-password).Trim()
+py -3.12 main.py
+```
+
+Stop with `Ctrl+C`. The server never stores the plaintext password.
 
 ## How to use the simulator
 
@@ -73,10 +83,16 @@ The server reads these process environment variables:
 | `DRIVE_MAX_WORKERS` | `32` | Maximum concurrent HTTP request workers (1–256) |
 | `DRIVE_REQUEST_TIMEOUT` | `10` | Socket timeout in seconds |
 | `DRIVE_POST_RATE_LIMIT` | `120` | State-changing API requests per client per 60-second window (1–10000) |
+| `DRIVE_ADMIN_USERNAME` | `admin` | Single administrator account name |
+| `DRIVE_ADMIN_PASSWORD_HASH` | unset | PBKDF2-SHA256 password hash; required for non-loopback binding and Docker Compose |
+| `DRIVE_COOKIE_SECURE` | `0` | Set to `1` when HTTPS terminates at a reverse proxy |
+| `DRIVE_PUBLIC_ORIGIN` | unset | Exact HTTPS origin accepted for browser POST requests |
+| `DRIVE_LOGIN_RATE_LIMIT` | `5` | Login attempts per client per 15-minute window |
+| `DRIVE_SESSION_TTL` | `1800` | Session idle timeout in seconds (60–86400) |
 
 See [`.env.example`](.env.example) for the reference configuration. The server uses only the Python standard library and does not automatically load `.env` files.
 
-For a non-loopback bind, set `DRIVE_ALLOW_REMOTE=1` only behind an authenticated, access-controlled private network. This demo has no authentication and must not be exposed directly to the public internet.
+For a non-loopback bind, set `DRIVE_ALLOW_REMOTE=1` and configure `DRIVE_ADMIN_PASSWORD_HASH`. Use the HTTPS reverse-proxy profile for remote access. The single configured account is an administrator; multi-user accounts and role separation are not included.
 
 ## API
 
@@ -84,6 +100,9 @@ All endpoints are same-origin and return JSON except the static dashboard assets
 
 | Method | Path | Description |
 |---|---|---|
+| `GET` | `/api/auth/session` | Authentication requirement and current session state |
+| `POST` | `/api/auth/login` | Authenticate the configured administrator |
+| `POST` | `/api/auth/logout` | Revoke the current session |
 | `GET` | `/api/health` | Application liveness |
 | `GET` | `/api/ready` | SQLite workspace readiness |
 | `GET` | `/api/overview` | Aggregate metrics, zones, units and activity |
@@ -193,23 +212,32 @@ The verification command checks SQLite integrity, schema compatibility, result c
 
 ## Docker Compose
 
+Generate an administrator password hash:
+
 ```bash
-docker compose -f compose.yaml up --build
+python -m drive.auth hash-password
 ```
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The container uses a non-root user, a read-only root filesystem, dropped Linux capabilities and a loopback-only host port mapping. Stop with:
+Copy `.env.example` to `.env`, set `DRIVE_ADMIN_PASSWORD_HASH` to the generated hash, and set `DRIVE_ADMIN_USERNAME`. The `.env` file is ignored by Git.
+
+```bash
+docker compose -f compose.yaml config --quiet
+docker compose -f compose.yaml up --build -d
+```
+
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) and sign in. The container requires authentication, uses a non-root user, a read-only root filesystem, dropped Linux capabilities and a loopback-only host port mapping. Stop with:
 
 ```bash
 docker compose -f compose.yaml down
 ```
 
-See [Deployment](docs/DEPLOYMENT.md) for network and environment details.
+For HTTPS, configure `DRIVE_DOMAIN` in `.env` and follow the [Caddy TLS deployment guide](docs/DEPLOYMENT.md#https-with-caddy).
 
 ## Security, privacy and responsible use
 
-DRIVE deliberately excludes person-level scoring, identity recognition, tracking, predictive policing and autonomous dispatch. All source data is fictional and aggregate. Only explicitly saved simulation parameters and results are persisted in a local SQLite file; nothing is transmitted to external services. The server uses a static-file allowlist, same-origin API, request-size limit, bounded request workers, per-client write rate limiting, socket timeouts, request IDs and defensive response headers. On POSIX systems the workspace database file is restricted to owner read/write permissions. HTTP response logs contain the request ID, method, path, status and duration; they omit query strings and request bodies.
+DRIVE deliberately excludes person-level scoring, identity recognition, tracking, predictive policing and autonomous dispatch. All source data is fictional and aggregate. Only explicitly saved simulation parameters and results are persisted in a local SQLite file; nothing is transmitted to external services. The server uses a static-file allowlist, same-origin API, request-size limit, bounded request workers, per-client write rate limiting, socket timeouts, request IDs and defensive response headers. When authentication is configured, application APIs except liveness, readiness and authentication bootstrap require an administrator session. Mutating requests require CSRF verification. On POSIX systems the workspace database file is restricted to owner read/write permissions. HTTP response logs contain the request ID, method, path, status and duration; they omit query strings and request bodies.
 
-**This is not an operational policing product.** The included server has no authentication, authorization, TLS termination, audit storage or production observability. Do not connect it to live feeds or expose it to public networks. Any real-world adaptation would require a separate legal, privacy, human-rights, security and independent validation process.
+**This is not an operational policing product.** Authentication protects one configured administrator account; it does not provide multi-user isolation or enterprise identity management. The direct server does not terminate TLS. Use the included Caddy profile for HTTPS and do not expose the unauthenticated local development mode to public networks. Do not connect DRIVE to live feeds or use it for operational decisions. Any real-world adaptation requires separate legal, privacy, human-rights, security and independent validation.
 
 - [Safety and privacy boundaries](docs/SAFETY_AND_PRIVACY.md)
 - [Security policy](SECURITY.md)
@@ -217,4 +245,4 @@ DRIVE deliberately excludes person-level scoring, identity recognition, tracking
 
 ## Project status
 
-Version `1.3.0` adds verified workspace maintenance and bounded HTTP operations to the local simulation workspace. DRIVE remains a self-contained demonstration for software prototyping, synthetic-data experimentation and review of transparent allocation trade-offs. It is not certified for operational use.
+Version `1.4.0` adds single-administrator authentication, API authorization, CSRF protection and an optional Caddy HTTPS reverse-proxy deployment to the local simulation workspace. DRIVE remains a self-contained demonstration for software prototyping, synthetic-data experimentation and review of transparent allocation trade-offs. It is not certified for operational use.
