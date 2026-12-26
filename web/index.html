@@ -11,7 +11,24 @@
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <div class="app-shell">
+  <section class="auth-screen" id="auth-gate" aria-labelledby="auth-title">
+    <div class="auth-card">
+      <div class="auth-brand"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span><span><strong>DRIVE</strong><small>SECURE OPERATIONS WORKSPACE</small></span></div>
+      <p class="eyebrow">ADMINISTRATOR ACCESS</p>
+      <h1 id="auth-title">Sign in to DRIVE<span class="heading-period">.</span></h1>
+      <p class="auth-description">Authenticate to access the local simulation workspace. Sessions expire after inactivity.</p>
+      <form id="auth-form" autocomplete="on">
+        <label for="auth-username">Administrator username</label>
+        <input id="auth-username" name="username" type="text" autocomplete="username" maxlength="128" required value="admin">
+        <label for="auth-password">Password</label>
+        <input id="auth-password" name="password" type="password" autocomplete="current-password" maxlength="1024" required>
+        <p class="auth-status" id="auth-status" role="status" aria-live="polite">Sign in with your configured administrator account.</p>
+        <button class="button button-primary auth-submit" id="auth-submit" type="submit">Sign in securely</button>
+      </form>
+      <div class="auth-footnote"><span class="safety-status"><i></i> SIMULATION SANDBOX</span><span>Fictional aggregate data only</span></div>
+    </div>
+  </section>
+  <div class="app-shell hidden" id="app-shell">
     <aside class="sidebar" aria-label="Primary navigation">
       <a class="brand" href="#overview" aria-label="DRIVE overview">
         <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
@@ -40,7 +57,7 @@
           <span class="safety-status"><i></i> ISOLATED SANDBOX</span>
         </div>
         <a class="nav-link secondary-link" href="https://github.com/ATULPANDEYIITR/DRIVE_Dynamic_Police_Patrol_Intelligence_System" target="_blank" rel="noopener noreferrer"><span class="nav-symbol">↗</span> Project repository</a>
-        <div class="sidebar-user"><span class="avatar">AP</span><span><strong>Operations analyst</strong><small>Demo account</small></span><span class="user-menu">•••</span></div>
+        <div class="sidebar-user"><span class="avatar">DR</span><span class="sidebar-user-copy"><strong id="user-display">Local operator</strong><small id="user-role">Loopback session</small></span><button class="button button-secondary logout-button hidden" id="logout-button" type="button">Sign out</button></div>
       </div>
     </aside>
 
@@ -205,7 +222,7 @@
 
         <footer class="footer">
           <div><span class="footer-brand">DRIVE</span><span>Dynamic Patrol Intelligence Simulator</span></div>
-          <div><span>Version 1.2.0</span><span class="footer-separator">·</span><span>Local-first sandbox</span><span class="footer-separator">·</span><a href="https://github.com/ATULPANDEYIITR/DRIVE_Dynamic_Police_Patrol_Intelligence_System/blob/main/docs/SAFETY_AND_PRIVACY.md" target="_blank" rel="noopener noreferrer">Safety & privacy</a></div>
+          <div><span>Version 1.4.0</span><span class="footer-separator">·</span><span>Local-first sandbox</span><span class="footer-separator">·</span><a href="https://github.com/ATULPANDEYIITR/DRIVE_Dynamic_Police_Patrol_Intelligence_System/blob/main/docs/SAFETY_AND_PRIVACY.md" target="_blank" rel="noopener noreferrer">Safety & privacy</a></div>
         </footer>
       </div>
     </main>
