@@ -341,6 +341,9 @@ def make_handler():
                 if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdecimal():
                     self._send(HTTPStatus.BAD_REQUEST, "application/json", {"error": "A single valid Content-Length is required."})
                     return
+                if len(lengths[0]) > len(str(MAX_BODY_BYTES)):
+                    self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "application/json", {"error": "Request body is too large."})
+                    return
                 length = int(lengths[0])
                 if length < 0 or length > MAX_BODY_BYTES:
                     self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "application/json", {"error": "Request body is too large."})

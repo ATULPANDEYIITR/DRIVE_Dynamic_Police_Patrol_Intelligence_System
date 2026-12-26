@@ -23,7 +23,7 @@ DRIVE demonstrates how aggregate service demand, zone coverage gaps, unit proxim
 - **Local-first runtime:** Python standard library only, SQLite persistence, no external API and no third-party runtime package.
 - **Operations toolkit:** verified SQLite backup/restore, SHA-256 event-chain verification, owner-only database permissions on POSIX systems, and online backups using SQLite's backup API.
 - **HTTP resilience:** bounded request concurrency, configurable per-client write rate limits, request timeouts, request IDs and structured response logs.
-- **Delivery quality:** 76 Python unit, HTTP integration, persistence, maintenance and frontend contract tests, a C++17 validation target, GitHub Actions CI and a hardened local Docker Compose example.
+- **Delivery quality:** 77 Python unit, HTTP integration, persistence, maintenance and frontend contract tests, a C++17 validation target, GitHub Actions CI and a hardened local Docker Compose example.
 
 ## Quick start
 

@@ -52,6 +52,19 @@ class HttpRateLimitTests(unittest.TestCase):
         self.thread.join(timeout=2)
         self.temp.cleanup()
 
+    def test_extremely_long_content_length_is_rejected_without_internal_error(self):
+        request = Request(
+            self.base + "/api/plan", data=b"{}",
+            headers={
+                "Content-Type": "application/json",
+                "Content-Length": "9" * 5000,
+            },
+            method="POST",
+        )
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(request, timeout=3)
+        self.assertEqual(caught.exception.code, 413)
+
     def test_post_routes_return_429_after_configured_limit(self):
         request = Request(
             self.base + "/api/plan", data=b"{}",
