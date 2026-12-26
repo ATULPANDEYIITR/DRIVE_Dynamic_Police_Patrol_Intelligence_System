@@ -21,7 +21,9 @@ DRIVE demonstrates how aggregate service demand, zone coverage gaps, unit proxim
 - **Explainable results:** each assignment includes a relative score, component values and human-readable reasons.
 - **Input validation:** finite numeric weights, supported fields only, bounded assignment count and a request-body size limit.
 - **Local-first runtime:** Python standard library only, SQLite persistence, no external API and no third-party runtime package.
-- **Delivery quality:** 63 Python unit, HTTP integration, persistence and frontend contract tests, a C++17 validation target, GitHub Actions CI and a hardened local Docker Compose example.
+- **Operations toolkit:** verified SQLite backup/restore, SHA-256 event-chain verification, owner-only database permissions on POSIX systems, and online backups using SQLite's backup API.
+- **HTTP resilience:** bounded request concurrency, configurable per-client write rate limits, request timeouts, request IDs and structured response logs.
+- **Delivery quality:** 76 Python unit, HTTP integration, persistence, maintenance and frontend contract tests, a C++17 validation target, GitHub Actions CI and a hardened local Docker Compose example.
 
 ## Quick start
 
@@ -53,8 +55,8 @@ The application binds to `127.0.0.1` by default. Stop it with `Ctrl+C`.
 6. Use **Mark reviewed locally** to acknowledge that the result was examined in the current page. This control does not dispatch a unit or create a persistent approval record.
 7. Choose **Save to workspace** or **Save comparison** to explicitly store the synthetic result on this machine.
 8. Open **Run history** to replay a saved result or run **Verify integrity** to check the local hash chain.
-7. Open **Scenario laboratory** to compare all five what-if cases, inspect allocation trade-offs, and export the comparison as JSON or CSV.
-8. Review **Demand by time band** for the fictional distribution across four six-hour bands.
+9. Open **Scenario laboratory** to compare all five what-if cases, inspect allocation trade-offs, and export the comparison as JSON or CSV.
+10. Review **Demand by time band** for the fictional distribution across four six-hour bands.
 
 The optimizer evaluates the bounded assignment space globally rather than making locally greedy choices. Scenario modifiers are a fixed server-side catalog; clients cannot inject arbitrary demand multipliers or mark units unavailable. Scores are relative planning criteria, not probabilities, crime-risk estimates or forecasts. A human must assess context before interpreting any result.
 
@@ -68,6 +70,9 @@ The server reads these process environment variables:
 | `DRIVE_PORT` | `8000` | TCP port, from 1 to 65535 |
 | `DRIVE_ALLOW_REMOTE` | `0` | Explicit opt-in required for a non-loopback address |
 | `DRIVE_DB_PATH` | `instance/drive.sqlite3` | Local SQLite workspace file path |
+| `DRIVE_MAX_WORKERS` | `32` | Maximum concurrent HTTP request workers (1–256) |
+| `DRIVE_REQUEST_TIMEOUT` | `10` | Socket timeout in seconds |
+| `DRIVE_POST_RATE_LIMIT` | `120` | State-changing API requests per client per 60-second window (1–10000) |
 
 See [`.env.example`](.env.example) for the reference configuration. The server uses only the Python standard library and does not automatically load `.env` files.
 
@@ -135,6 +140,7 @@ synthetic records     validation + scoring
 | `drive/planner.py` | Input validation and exact one-to-one matching optimizer |
 | `drive/scenarios.py` | Fixed scenario catalog and bounded what-if comparison |
 | `drive/store.py` | Local SQLite run history and hash-chain verification |
+| `drive/maintenance.py` | Workspace backup, verification and safe restore commands |
 | `drive/server.py` | HTTP routes, static assets and security headers |
 | `web/` | Responsive dashboard and interactive simulation controls |
 | `tests/` | Planner unit tests and HTTP integration tests |
@@ -168,6 +174,23 @@ ctest --test-dir build --output-on-failure
 
 GitHub Actions runs Python tests on Python 3.11, 3.12 and 3.13, JavaScript syntax validation on Node.js 22, and the C++17 build/CTest job.
 
+## Workspace maintenance
+
+Back up the active file-based SQLite workspace while DRIVE is running:
+
+```bash
+python -m drive.maintenance --database instance/drive.sqlite3 backup --output backups/drive-backup.sqlite3
+python -m drive.maintenance verify backups/drive-backup.sqlite3
+```
+
+Restore only after stopping DRIVE. Existing databases are never replaced unless `--overwrite` is supplied; an automatic pre-restore backup is created before replacement:
+
+```bash
+python -m drive.maintenance --database instance/drive.sqlite3 restore backups/drive-backup.sqlite3 --overwrite
+```
+
+The verification command checks SQLite integrity, schema compatibility, result checksums and the full local event chain. It does not provide a signed or externally anchored audit. Copy verified backups to a separate protected storage location. `:memory:` databases cannot be backed up through this file-maintenance CLI.
+
 ## Docker Compose
 
 ```bash
@@ -184,7 +207,7 @@ See [Deployment](docs/DEPLOYMENT.md) for network and environment details.
 
 ## Security, privacy and responsible use
 
-DRIVE deliberately excludes person-level scoring, identity recognition, tracking, predictive policing and autonomous dispatch. All source data is fictional and aggregate. Only explicitly saved simulation parameters and results are persisted in a local SQLite file; nothing is transmitted to external services. The server uses a static-file allowlist, same-origin API, request-size limit and defensive response headers.
+DRIVE deliberately excludes person-level scoring, identity recognition, tracking, predictive policing and autonomous dispatch. All source data is fictional and aggregate. Only explicitly saved simulation parameters and results are persisted in a local SQLite file; nothing is transmitted to external services. The server uses a static-file allowlist, same-origin API, request-size limit, bounded request workers, per-client write rate limiting, socket timeouts, request IDs and defensive response headers. On POSIX systems the workspace database file is restricted to owner read/write permissions. HTTP response logs contain the request ID, method, path, status and duration; they omit query strings and request bodies.
 
 **This is not an operational policing product.** The included server has no authentication, authorization, TLS termination, audit storage or production observability. Do not connect it to live feeds or expose it to public networks. Any real-world adaptation would require a separate legal, privacy, human-rights, security and independent validation process.
 
@@ -194,4 +217,4 @@ DRIVE deliberately excludes person-level scoring, identity recognition, tracking
 
 ## Project status
 
-Version `1.2.1` builds on the persistent local simulation workspace with workspace readiness checks and reliable in-memory SQLite support. DRIVE remains a self-contained demonstration for software prototyping, synthetic-data experimentation and review of transparent allocation trade-offs. It is not certified for operational use.
+Version `1.3.0` adds verified workspace maintenance and bounded HTTP operations to the local simulation workspace. DRIVE remains a self-contained demonstration for software prototyping, synthetic-data experimentation and review of transparent allocation trade-offs. It is not certified for operational use.

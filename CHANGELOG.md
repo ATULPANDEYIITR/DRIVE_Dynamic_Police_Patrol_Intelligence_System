@@ -2,6 +2,23 @@
 
 All notable changes to DRIVE are documented here.
 
+## [1.3.0] - 2026-12-26
+
+### Added
+- Offline workspace backup, verification and safe restore CLI using SQLite's online backup API.
+- Automatic verified pre-restore snapshots before overwriting an existing database.
+- Per-client sliding-window write rate limiting, bounded HTTP request workers and socket timeouts.
+- Request IDs, structured response logs, additional browser isolation headers and graceful SIGTERM shutdown.
+- Container build context exclusions and bounded Docker Compose resource settings.
+
+### Hardened
+- SQLite FULL synchronous mode, secure-delete setting and trusted-schema restrictions.
+- POSIX workspace database permissions restricted to owner read/write.
+- Request framing rejects duplicate/malformed content lengths and incomplete request bodies.
+
+### Tests
+- Add backup/restore, tamper detection, rate limiter, HTTP 429 and POSIX file-permission regression coverage.
+
 ## [1.2.1] - 2026-12-26
 
 ### Fixed
