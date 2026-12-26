@@ -15,8 +15,8 @@ COPY web ./web
 COPY main.py ./main.py
 
 RUN useradd --create-home --uid 10001 drive && \
-    mkdir -p /data && \
-    chown -R drive:drive /app /data
+    mkdir -p /data/drive && \
+    chown -R drive:drive /app /data/drive
 
 USER drive
 EXPOSE 8000

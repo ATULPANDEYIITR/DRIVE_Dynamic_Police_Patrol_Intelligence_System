@@ -76,6 +76,7 @@ jobs:
             --pids-limit 128 \
             --memory 256m \
             --cpus 1 \
+            --env DRIVE_DB_PATH=/data/drive/drive.sqlite3 \
             --mount source=drive-ci-data,target=/data \
             --publish 127.0.0.1:18000:8000 \
             drive-ci:local

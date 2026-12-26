@@ -19,7 +19,7 @@ Open http://127.0.0.1:8000. The default bind is loopback-only. Stop with Ctrl+C;
 | DRIVE_HOST | 127.0.0.1 | Bind address |
 | DRIVE_PORT | 8000 | TCP port |
 | DRIVE_ALLOW_REMOTE | 0 | Explicit opt-in required for non-loopback binding |
-| DRIVE_DB_PATH | instance/drive.sqlite3 | SQLite workspace file |
+| DRIVE_DB_PATH | instance/drive.sqlite3 | SQLite workspace file (Docker uses /data/drive/drive.sqlite3) |
 | DRIVE_MAX_WORKERS | 32 | Maximum concurrent request workers (1–256) |
 | DRIVE_REQUEST_TIMEOUT | 10 | Socket timeout in seconds |
 | DRIVE_POST_RATE_LIMIT | 120 | Write requests per observed client IP per 60 seconds (1–10000) |
@@ -74,19 +74,19 @@ An existing target is not replaced without --overwrite. When replacing one, the 
 For Docker, create the backup inside the persistent volume:
 
 ```bash
-docker compose exec drive python -m drive.maintenance backup --output /data/backups/drive-backup.sqlite3
-docker compose exec drive python -m drive.maintenance verify /data/backups/drive-backup.sqlite3
+docker compose exec drive python -m drive.maintenance backup --output /data/drive/backups/drive-backup.sqlite3
+docker compose exec drive python -m drive.maintenance verify /data/drive/backups/drive-backup.sqlite3
 ```
 
 To restore a Docker volume, stop the service and run the one-off maintenance command with the same volume mounted:
 
 ```bash
 docker compose stop drive
-docker compose run --rm drive python -m drive.maintenance restore /data/backups/drive-backup.sqlite3 --overwrite
+docker compose run --rm drive python -m drive.maintenance restore /data/drive/backups/drive-backup.sqlite3 --overwrite
 docker compose up -d drive
 ```
 
-The /data/backups directory is inside the named volume. Copy backups off-host using your approved Docker-volume backup procedure. A backup stored only on the same volume is not disaster recovery.
+The /data/drive/backups directory is inside the application-owned subdirectory of the named volume. Copy backups off-host using your approved Docker-volume backup procedure. A backup stored only on the same volume is not disaster recovery.
 
 ## Logs and diagnostics
 

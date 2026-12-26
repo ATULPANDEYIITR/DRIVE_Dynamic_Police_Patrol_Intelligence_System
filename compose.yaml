@@ -11,7 +11,7 @@ services:
     cpus: 1.0
     pids_limit: 128
     environment:
-      DRIVE_DB_PATH: /data/drive.sqlite3
+      DRIVE_DB_PATH: /data/drive/drive.sqlite3
       DRIVE_MAX_WORKERS: "24"
       DRIVE_REQUEST_TIMEOUT: "10"
       DRIVE_POST_RATE_LIMIT: "120"
