@@ -98,7 +98,7 @@ class BoundedThreadingHTTPServer(ThreadingHTTPServer):
                 b"HTTP/1.1 503 Service Unavailable\r\n"
                 b"Connection: close\r\n"
                 b"Content-Type: application/json\r\n"
-                b"Content-Length: 34\r\n\r\n"
+                b"Content-Length: 27\r\n\r\n"
                 b'{"error":"Server is busy."}'
             )
             try:
@@ -237,7 +237,7 @@ def make_handler():
             # Response metadata is emitted as one structured record by _send.
             return
 
-        def _send(self, status, content_type, body, *, cache="no-store", headers=None):
+        def _send(self, status, content_type, body, *, cache="no-store", headers=None, head=False):
             if isinstance(body, (dict, list)):
                 encoded = json.dumps(body, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
             elif isinstance(body, str):
@@ -264,10 +264,11 @@ def make_handler():
             for key, value in (headers or {}).items():
                 self.send_header(key, str(value))
             self.end_headers()
-            try:
-                self.wfile.write(encoded)
-            except (BrokenPipeError, ConnectionResetError):
-                pass
+            if not head:
+                try:
+                    self.wfile.write(encoded)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
             LOGGER.info(json.dumps({
                 "event": "http_response",
                 "request_id": self.request_id,
@@ -371,7 +372,7 @@ def make_handler():
             except OSError:
                 self._send(HTTPStatus.INTERNAL_SERVER_ERROR, "application/json", {"error": "Static application asset is unavailable."})
                 return
-            self._send(HTTPStatus.OK, content_type, b"", cache="no-cache", headers={"Content-Length": len(content)})
+            self._send(HTTPStatus.OK, content_type, content, cache="no-cache", head=True)
 
     return DriveHandler
 
