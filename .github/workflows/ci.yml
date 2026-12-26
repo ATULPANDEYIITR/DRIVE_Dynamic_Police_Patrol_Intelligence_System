@@ -47,6 +47,50 @@ jobs:
       - name: Validate JavaScript syntax
         run: node --check web/app.js
 
+
+  container:
+    name: Docker image and Compose smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Validate Docker Compose configuration
+        run: docker compose -f compose.yaml config --quiet
+      - name: Build production image
+        run: docker build --tag drive-ci:local .
+      - name: Run hardened container and verify endpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker volume create drive-ci-data >/dev/null
+          cleanup() {
+            docker rm --force drive-ci >/dev/null 2>&1 || true
+            docker volume rm drive-ci-data >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          docker run --detach --name drive-ci \
+            --read-only \
+            --tmpfs /tmp:size=16m,noexec,nosuid \
+            --security-opt no-new-privileges \
+            --cap-drop ALL \
+            --pids-limit 128 \
+            --memory 256m \
+            --cpus 1 \
+            --mount source=drive-ci-data,target=/data \
+            --publish 127.0.0.1:18000:8000 \
+            drive-ci:local
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18000/api/ready >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" -eq 1
+          curl --fail --silent http://127.0.0.1:18000/api/health
+          curl --fail --silent http://127.0.0.1:18000/api/ready
+
   cpp:
     name: C++17 build and test
     runs-on: ubuntu-latest
