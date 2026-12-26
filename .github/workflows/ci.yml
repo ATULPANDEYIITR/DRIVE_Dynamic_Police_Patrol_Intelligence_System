@@ -87,7 +87,13 @@ jobs:
             fi
             sleep 1
           done
-          test "$ready" -eq 1
+          if [ "$ready" -ne 1 ]; then
+            echo "Container did not become ready. Runtime state:"
+            docker inspect drive-ci --format '{{json .State}}' || true
+            echo "Container logs:"
+            docker logs drive-ci || true
+            exit 1
+          fi
           curl --fail --silent http://127.0.0.1:18000/api/health
           curl --fail --silent http://127.0.0.1:18000/api/ready
 
