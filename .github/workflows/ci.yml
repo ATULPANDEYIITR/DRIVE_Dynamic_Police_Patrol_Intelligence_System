@@ -66,6 +66,13 @@ jobs:
         run: |
           docker compose -f compose.yaml config --quiet
           docker compose -f compose.yaml -f compose.tls.yaml config --quiet
+      - name: Validate Caddy TLS proxy configuration
+        run: |
+          docker run --rm \
+            --env DRIVE_DOMAIN=drive-ci.example.test \
+            --volume "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2-alpine \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Build production image
         run: docker build --tag drive-ci:local .
       - name: Run hardened container and verify endpoints
