@@ -7,7 +7,7 @@ import unittest
 from http.cookiejar import CookieJar
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.request import Request, build_opener, HTTPCookieProcessor
+from urllib.request import Request, build_opener, HTTPCookieProcessor, urlopen
 
 from drive.auth import hash_password
 from drive.server import create_server

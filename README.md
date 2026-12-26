@@ -25,7 +25,7 @@ DRIVE demonstrates how aggregate service demand, zone coverage gaps, unit proxim
 - **HTTP resilience:** bounded request concurrency, configurable per-client write rate limits, request timeouts, request IDs and structured response logs.
 - **Administrator access:** PBKDF2-SHA256 password hashes, bounded server-side sessions, administrator-only API access, one-use pre-login tokens, CSRF protection and sign-in throttling.
 - **TLS deployment:** optional Caddy reverse-proxy profile with HTTPS, secure session cookies and configured-origin validation.
-- **Delivery quality:** 99 Python unit, HTTP integration, persistence, maintenance, authentication and frontend contract tests, a C++17 validation target, GitHub Actions CI and hardened Docker Compose profiles.
+- **Delivery quality:** 98 Python unit, HTTP integration, persistence, maintenance, authentication and frontend contract tests, a C++17 validation target, GitHub Actions CI and hardened Docker Compose profiles.
 
 ## Quick start
 
