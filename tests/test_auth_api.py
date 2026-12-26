@@ -47,9 +47,14 @@ class AuthApiIntegrationTests(unittest.TestCase):
     def setUp(self):
         self.cookies = CookieJar()
         self.client = build_opener(HTTPCookieProcessor(self.cookies))
+        self.session_cookie = None
 
     def request(self, method, path, body=None, headers=None):
         request_headers = dict(headers or {})
+        if method == "POST":
+            request_headers.setdefault("Origin", "https://drive.example.test")
+        if self.session_cookie:
+            request_headers.setdefault("Cookie", self.session_cookie)
         if body is not None:
             request_headers.setdefault("Content-Type", "application/json")
             data = json.dumps(body).encode("utf-8")
@@ -64,10 +69,15 @@ class AuthApiIntegrationTests(unittest.TestCase):
         try:
             with self.client.open(request, timeout=3) as response:
                 content = response.read()
-                return response.status, json.loads(content) if content else {}, response.headers
+                result = (response.status, json.loads(content) if content else {}, response.headers)
         except HTTPError as error:
             content = error.read()
-            return error.code, json.loads(content) if content else {}, error.headers
+            result = (error.code, json.loads(content) if content else {}, error.headers)
+        cookie_header = result[2].get("Set-Cookie")
+        if cookie_header:
+            cookie_value = cookie_header.split(";", 1)[0]
+            self.session_cookie = None if cookie_value.endswith("=") else cookie_value
+        return result
 
     def login_token(self):
         status, session, _headers = self.request("GET", "/api/auth/session")
@@ -173,7 +183,7 @@ class AuthApiIntegrationTests(unittest.TestCase):
             "POST",
             "/api/auth/logout",
             {},
-            {"Origin": "https://drive.example.test", "X-DRIVE-CSRF": csrf},
+            {"X-DRIVE-CSRF": csrf},
         )
         self.assertEqual(status, 200)
         self.assertTrue(body["logged_out"])
