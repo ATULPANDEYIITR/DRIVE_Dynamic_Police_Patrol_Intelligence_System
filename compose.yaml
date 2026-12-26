@@ -15,6 +15,12 @@ services:
       DRIVE_MAX_WORKERS: "24"
       DRIVE_REQUEST_TIMEOUT: "10"
       DRIVE_POST_RATE_LIMIT: "120"
+      DRIVE_ADMIN_USERNAME: ${DRIVE_ADMIN_USERNAME:-admin}
+      DRIVE_ADMIN_PASSWORD_HASH: ${DRIVE_ADMIN_PASSWORD_HASH:?Generate a password hash with python -m drive.auth hash-password and set DRIVE_ADMIN_PASSWORD_HASH in .env}
+      DRIVE_COOKIE_SECURE: ${DRIVE_COOKIE_SECURE:-0}
+      DRIVE_PUBLIC_ORIGIN: ${DRIVE_PUBLIC_ORIGIN:-}
+      DRIVE_LOGIN_RATE_LIMIT: ${DRIVE_LOGIN_RATE_LIMIT:-5}
+      DRIVE_SESSION_TTL: ${DRIVE_SESSION_TTL:-1800}
     volumes:
       - drive-data:/data
     ports:
