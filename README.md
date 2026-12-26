@@ -194,4 +194,4 @@ DRIVE deliberately excludes person-level scoring, identity recognition, tracking
 
 ## Project status
 
-Version `1.2.1` adds workspace readiness checks and reliable in-memory SQLite support to the persistent local simulation workspace to the advanced self-contained demonstration. It is designed for software prototyping, synthetic-data experimentation and review of transparent allocation trade-offs. It is not certified for operational use.
+Version `1.2.1` builds on the persistent local simulation workspace with workspace readiness checks and reliable in-memory SQLite support. DRIVE remains a self-contained demonstration for software prototyping, synthetic-data experimentation and review of transparent allocation trade-offs. It is not certified for operational use.
