@@ -23,8 +23,16 @@ Open http://127.0.0.1:8000. The default bind is loopback-only. Stop with Ctrl+C;
 | DRIVE_MAX_WORKERS | 32 | Maximum concurrent request workers (1–256) |
 | DRIVE_REQUEST_TIMEOUT | 10 | Socket timeout in seconds |
 | DRIVE_POST_RATE_LIMIT | 120 | Write requests per observed client IP per 60 seconds (1–10000) |
+| DRIVE_ADMIN_USERNAME | admin | Single administrator username |
+| DRIVE_ADMIN_PASSWORD_HASH | unset | PBKDF2-SHA256 hash; required for Docker and non-loopback binding |
+| DRIVE_COOKIE_SECURE | 0 | Set to 1 when HTTPS terminates at a reverse proxy |
+| DRIVE_PUBLIC_ORIGIN | unset | Exact HTTPS origin accepted for browser POST requests |
+| DRIVE_LOGIN_RATE_LIMIT | 5 | Sign-in attempts per client per 15 minutes |
+| DRIVE_SESSION_TTL | 1800 | Session idle timeout in seconds |
 
-The application reads process environment variables directly. It does not load .env files automatically. .env.example is a reference template, not a secret store.
+The application reads process environment variables directly. It does not load .env files automatically. Docker Compose reads .env for interpolation and passes selected values into the container. .env.example is a reference template, not a secret store.
+
+Generate the administrator password hash interactively with python -m drive.auth hash-password. Store only the generated value in DRIVE_ADMIN_PASSWORD_HASH; do not store the plaintext password. The sign-in uses PBKDF2-SHA256, an HttpOnly SameSite=Strict session cookie, server-side idle expiry, one-use pre-login tokens and CSRF validation. Sessions are held in memory and are revoked on server restart. There is one configured administrator account, not multi-user RBAC or enterprise SSO.
 
 The server limits request bodies to 16 KiB, rejects ambiguous or incomplete content-length framing, applies a per-client sliding-window limit to POST routes, and caps concurrent request workers. The in-memory limiter does not coordinate across multiple processes or replicas. When a reverse proxy is involved, all requests may appear to originate from the proxy IP; DRIVE intentionally does not trust forwarded client-IP headers.
 
@@ -51,6 +59,20 @@ docker compose -f compose.yaml down
 ```
 
 The named volume remains unless it is explicitly removed with docker compose down --volumes. Do not use the latter unless deleting the local workspace is intended.
+
+## HTTPS with Caddy
+
+Use the HTTPS profile for remote browser access. Caddy terminates TLS and proxies to DRIVE over the private Compose network. The profile sets DRIVE_COOKIE_SECURE=1 and DRIVE_PUBLIC_ORIGIN=https://your-domain. The application sets Secure session cookies and requires the exact public Origin on POST requests.
+
+Prerequisites: a real DNS A/AAAA record for DRIVE_DOMAIN pointing to the Docker host, and inbound TCP ports 80/443 available. Set DRIVE_DOMAIN in .env, keep DRIVE_ADMIN_PASSWORD_HASH populated, then run:
+
+```bash
+docker compose -f compose.yaml -f compose.tls.yaml config --quiet
+docker compose -f compose.yaml -f compose.tls.yaml up --build -d
+docker compose -f compose.yaml -f compose.tls.yaml ps
+```
+
+Caddy obtains and renews certificates and persists them in the caddy-data volume. Its Caddyfile applies HSTS and browser security headers before proxying to drive:8000. External browser access should use the HTTPS domain, not the HTTP port. The DRIVE host port remains loopback-only. Verify DNS, firewall access and certificate issuance in the target environment before external use. Inspect the proxy with docker compose -f compose.yaml -f compose.tls.yaml logs --tail=100 caddy.
 
 ## Backup and restore
 
@@ -102,4 +124,4 @@ python -m drive.maintenance verify instance/drive.sqlite3
 
 ## Deployment security boundary
 
-DRIVE has no built-in authentication, authorization, multi-user isolation, TLS termination or production observability stack. Rate limiting and bounded workers are abuse-resistance controls, not authentication. Do not expose this unauthenticated demonstration directly to a public network. Any private-network access must be protected by a separately managed VPN or authenticated access gateway, with TLS at the access boundary and explicit operator authorization. Do not connect live police, emergency, CCTV, personal or person-location feeds; do not use outputs to authorize operational deployment or enforcement action.
+Authentication protects one configured administrator account. It does not provide multi-user isolation, enterprise identity federation or granular viewer/operator roles. Rate limiting is not a replacement for authorization. Do not expose the direct HTTP server publicly, skip the TLS reverse proxy for remote access, connect live police, emergency, CCTV or person-location feeds, or use outputs to authorize operational deployment or enforcement action. Any real-world adaptation requires independent legal, privacy, human-rights, security and operational validation.
