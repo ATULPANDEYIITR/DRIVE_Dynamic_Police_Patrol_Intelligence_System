@@ -46,6 +46,8 @@ class FrontendContractTests(unittest.TestCase):
         required = {
             "scenario-lab", "scenario-state", "compare-scenarios", "scenario-grid",
             "export-scenario-json", "export-scenario-csv", "time-band-chart",
+            "auth-gate", "auth-form", "auth-username", "auth-password",
+            "auth-status", "logout-button", "app-shell",
             "run-history", "history-count", "history-list", "refresh-history",
             "verify-history", "audit-status", "save-plan-run", "save-comparison-run",
         }
@@ -68,6 +70,15 @@ class FrontendContractTests(unittest.TestCase):
         for route in ("/api/overview", "/api/analytics", "/api/plan", "/api/scenarios/compare", "/api/simulation-runs", "/api/audit/verify"):
             with self.subTest(route=route):
                 self.assertIn(route, self.javascript)
+
+    def test_administrator_login_has_no_inline_password_script(self):
+        self.assertIn("autocomplete=\"current-password\"", self.html)
+        self.assertIn("X-DRIVE-CSRF", self.javascript)
+        self.assertIn("/api/auth/session", self.javascript)
+        self.assertIn("/api/auth/login", self.javascript)
+        self.assertIn("/api/auth/logout", self.javascript)
+        self.assertIn(".auth-screen", self.css)
+        self.assertNotIn("localStorage", self.javascript)
 
     def test_workspace_history_markup_and_styles_exist(self):
         self.assertIn("LOCAL WORKSPACE", self.html)

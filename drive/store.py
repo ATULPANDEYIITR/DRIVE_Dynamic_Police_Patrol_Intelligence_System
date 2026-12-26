@@ -44,17 +44,37 @@ class SimulationStore:
 
     def __init__(self, path=None):
         self.path = str(path or default_database_path())
-        if self.path != ":memory:":
+        self._memory_uri = None
+        self._memory_anchor = None
+        if self.path == ":memory:":
+            self._memory_uri = f"file:drive-{uuid4().hex}?mode=memory&cache=shared"
+            self._memory_anchor = sqlite3.connect(
+                self._memory_uri, uri=True, timeout=5.0, isolation_level=None
+            )
+        else:
             target = Path(self.path).expanduser()
-            target.parent.mkdir(parents=True, exist_ok=True)
+            target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             self.path = str(target)
         self._initialize()
+        if self._memory_uri is None and os.name == "posix":
+            try:
+                Path(self.path).chmod(0o600)
+            except OSError as exc:
+                raise StoreError("Workspace file permissions could not be restricted.") from exc
 
     def _connect(self):
-        connection = sqlite3.connect(self.path, timeout=5.0, isolation_level=None)
+        connection = sqlite3.connect(
+            self._memory_uri or self.path,
+            uri=self._memory_uri is not None,
+            timeout=5.0,
+            isolation_level=None,
+        )
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA busy_timeout = 5000")
         connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("PRAGMA synchronous = FULL")
+        connection.execute("PRAGMA secure_delete = ON")
+        connection.execute("PRAGMA trusted_schema = OFF")
         return connection
 
     def _initialize(self):
@@ -89,6 +109,28 @@ class SimulationStore:
                 connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         except (sqlite3.Error, OSError) as exc:
             raise StoreError("Local simulation workspace could not be initialized.") from exc
+
+    def check_ready(self):
+        """Verify that the workspace database and supported schema are usable."""
+        try:
+            with closing(self._connect()) as connection:
+                version = connection.execute("PRAGMA user_version").fetchone()[0]
+                table = connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                    "AND name = 'simulation_runs'"
+                ).fetchone()
+                if version != SCHEMA_VERSION or table is None:
+                    raise StoreError("Local simulation workspace schema is not ready.")
+                connection.execute("SELECT 1 FROM simulation_runs LIMIT 1").fetchone()
+        except (sqlite3.Error, OSError) as exc:
+            raise StoreError("Local simulation workspace is not ready.") from exc
+        return {"status": "available", "schema_version": SCHEMA_VERSION}
+
+    def close(self):
+        """Release the anchor connection used by an in-memory workspace."""
+        if self._memory_anchor is not None:
+            self._memory_anchor.close()
+            self._memory_anchor = None
 
     @staticmethod
     def validate_title(title):

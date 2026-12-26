@@ -2,6 +2,48 @@
 
 All notable changes to DRIVE are documented here.
 
+## [1.4.0] - 2026-12-26
+
+### Added
+- PBKDF2-SHA256 password hash generation CLI and single-administrator sign-in.
+- Bounded server-side sessions with idle expiration, sign-out and server-side revocation.
+- Administrator-only application APIs, one-use pre-login tokens and CSRF protection on POST requests.
+- Configurable login throttling and optional HTTPS-origin enforcement.
+- Caddy reverse-proxy configuration and Docker Compose TLS override with Secure session cookies.
+- Authentication, session, CSRF, login-throttle and frontend sign-in contract tests.
+
+### Security
+- Docker Compose requires a configured administrator password hash; no default credential is shipped.
+- The local unauthenticated development mode is limited to loopback binding.
+- The TLS profile terminates HTTPS at Caddy and keeps the DRIVE upstream on the private Compose network.
+
+## [1.3.0] - 2026-12-26
+
+### Added
+- Offline workspace backup, verification and safe restore CLI using SQLite's online backup API.
+- Automatic verified pre-restore snapshots before overwriting an existing database.
+- Per-client sliding-window write rate limiting, bounded HTTP request workers and socket timeouts.
+- Request IDs, structured response logs, additional browser isolation headers and graceful SIGTERM shutdown.
+- Container build context exclusions and bounded Docker Compose resource settings.
+
+### Hardened
+- SQLite FULL synchronous mode, secure-delete setting and trusted-schema restrictions.
+- POSIX workspace database permissions restricted to owner read/write.
+- Request framing rejects duplicate/malformed content lengths and incomplete request bodies.
+
+### Tests
+- Add backup/restore, tamper detection, rate limiter, HTTP 429 and POSIX file-permission regression coverage.
+
+## [1.2.1] - 2026-12-26
+
+### Fixed
+- Keep shared in-memory SQLite state alive across the store's short-lived operation connections.
+- Expose a readiness endpoint that verifies workspace database access and schema compatibility.
+- Point the Docker Compose health check at readiness rather than liveness.
+
+### Tests
+- Add regression coverage for in-memory persistence, incompatible workspace schemas and readiness failure responses.
+
 ## [1.2.0] - 2026-12-24
 
 ### Added

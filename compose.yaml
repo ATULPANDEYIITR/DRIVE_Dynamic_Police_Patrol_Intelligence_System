@@ -4,9 +4,23 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: drive-simulation
+    init: true
     restart: unless-stopped
+    stop_grace_period: 30s
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 128
     environment:
-      DRIVE_DB_PATH: /data/drive.sqlite3
+      DRIVE_DB_PATH: /data/drive/drive.sqlite3
+      DRIVE_MAX_WORKERS: "24"
+      DRIVE_REQUEST_TIMEOUT: "10"
+      DRIVE_POST_RATE_LIMIT: "120"
+      DRIVE_ADMIN_USERNAME: ${DRIVE_ADMIN_USERNAME:-admin}
+      DRIVE_ADMIN_PASSWORD_HASH: ${DRIVE_ADMIN_PASSWORD_HASH:?Generate a password hash with python -m drive.auth hash-password and set DRIVE_ADMIN_PASSWORD_HASH in .env}
+      DRIVE_COOKIE_SECURE: ${DRIVE_COOKIE_SECURE:-0}
+      DRIVE_PUBLIC_ORIGIN: ${DRIVE_PUBLIC_ORIGIN:-}
+      DRIVE_LOGIN_RATE_LIMIT: ${DRIVE_LOGIN_RATE_LIMIT:-5}
+      DRIVE_SESSION_TTL: ${DRIVE_SESSION_TTL:-1800}
     volumes:
       - drive-data:/data
     ports:
@@ -19,9 +33,10 @@ services:
     cap_drop:
       - ALL
     healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health', timeout=2).read()"]
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/ready', timeout=2).read()"]
       interval: 30s
       timeout: 3s
+      start_period: 10s
       retries: 3
 
 volumes:
