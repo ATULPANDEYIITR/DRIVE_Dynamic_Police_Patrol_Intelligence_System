@@ -24,17 +24,123 @@
     return node;
   }
 
+  let csrfToken = null;
+  let authRequired = false;
+
   async function api(path, options = {}) {
+    const method = String(options.method || "GET").toUpperCase();
+    const headers = {};
+    if (options.body !== undefined) headers["Content-Type"] = "application/json";
+    if (method === "POST" && csrfToken) headers["X-DRIVE-CSRF"] = csrfToken;
     const response = await fetch(path, {
-      method: options.method || "GET",
-      headers: options.body ? { "Content-Type": "application/json" } : {},
-      body: options.body ? JSON.stringify(options.body) : undefined,
+      method,
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       cache: "no-store",
       credentials: "same-origin",
     });
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body.error || `Request failed (${response.status}).`);
+    if (response.status === 401 && authRequired && !path.startsWith("/api/auth/")) {
+      lockDashboard("Your session expired. Sign in again to continue.");
+    }
+    if (!response.ok) {
+      const error = new Error(body.error || ("Request failed (" + response.status + ")."));
+      error.status = response.status;
+      throw error;
+    }
     return body;
+  }
+
+  function lockDashboard(message) {
+    byId("app-shell").classList.add("hidden");
+    byId("auth-gate").classList.remove("hidden");
+    byId("auth-status").textContent = message;
+    csrfToken = null;
+    fetch("/api/auth/session", { cache: "no-store", credentials: "same-origin" })
+      .then((response) => response.json())
+      .then((state) => {
+        if (state.auth_required) csrfToken = state.login_token || null;
+      })
+      .catch(() => {});
+  }
+
+  function revealDashboard(username, role, requiresLogin) {
+    byId("auth-gate").classList.add("hidden");
+    byId("app-shell").classList.remove("hidden");
+    byId("user-display").textContent = username;
+    byId("user-role").textContent = role === "administrator" ? "Authenticated administrator" : "Loopback session";
+    byId("logout-button").classList.toggle("hidden", !requiresLogin);
+    byId("auth-status").textContent = "Sign in with your configured administrator account.";
+  }
+
+  async function refreshAuthenticationState() {
+    const response = await fetch("/api/auth/session", {
+      cache: "no-store",
+      credentials: "same-origin",
+    });
+    const state = await response.json();
+    authRequired = Boolean(state.auth_required);
+    if (!authRequired) {
+      csrfToken = null;
+      revealDashboard(state.username || "Local operator", state.role || "local", false);
+      return true;
+    }
+    if (state.authenticated) {
+      csrfToken = state.csrf_token;
+      revealDashboard(state.username, state.role, true);
+      return true;
+    }
+    csrfToken = state.login_token;
+    byId("app-shell").classList.add("hidden");
+    byId("auth-gate").classList.remove("hidden");
+    byId("auth-status").textContent = "Sign in with your configured administrator account.";
+    return false;
+  }
+
+  async function submitLogin(event) {
+    event.preventDefault();
+    const button = byId("auth-submit");
+    const status = byId("auth-status");
+    button.disabled = true;
+    status.textContent = "Verifying administrator credentials...";
+    try {
+      const username = byId("auth-username").value.trim();
+      const password = byId("auth-password").value;
+      const result = await api("/api/auth/login", {
+        method: "POST",
+        body: { username, password },
+      });
+      byId("auth-password").value = "";
+      csrfToken = result.csrf_token;
+      revealDashboard(result.username, result.role, true);
+      initializeDashboard();
+    } catch (error) {
+      status.textContent = error.message;
+      if (error.status === 403) {
+        fetch("/api/auth/session", { cache: "no-store", credentials: "same-origin" })
+          .then((response) => response.json())
+          .then((state) => { csrfToken = state.login_token || null; })
+          .catch(() => {});
+      }
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function signOut() {
+    const button = byId("logout-button");
+    button.disabled = true;
+    try {
+      await api("/api/auth/logout", { method: "POST", body: {} });
+      csrfToken = null;
+      await refreshAuthenticationState();
+      byId("auth-password").value = "";
+      byId("auth-password").focus();
+    } catch (error) {
+      showToast("Sign-out failed: " + error.message);
+    } finally {
+      button.disabled = false;
+    }
   }
 
   function showToast(message) {
