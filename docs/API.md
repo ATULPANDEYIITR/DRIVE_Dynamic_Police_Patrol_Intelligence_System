@@ -1,6 +1,6 @@
 # HTTP API
 
-All routes are same-origin. Responses use JSON unless noted otherwise. The server is intended for local simulation use.
+All routes are same-origin. Responses use JSON unless noted otherwise. The server is intended for local simulation use. Responses handled by the HTTP application include an `X-Request-ID` header for correlation; query strings and request bodies are not included in response access logs.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -74,6 +74,7 @@ Save a comparison by setting `kind` to `comparison` and providing the same param
 - `404`: unknown route.
 - `413`: request body larger than 16 KiB.
 - `415`: POST content type is not `application/json`.
-- `503`: local SQLite workspace is unavailable or cannot be verified.
+- `429`: a POST request exceeds the configured per-client write limit; the response includes `Retry-After`.
+- `503`: local SQLite workspace is unavailable or cannot be verified, or the bounded HTTP worker pool is full.
 
 No endpoint dispatches a unit, connects to live data, or sends information to an external service. Only an explicit workspace save persists a synthetic planning result.
