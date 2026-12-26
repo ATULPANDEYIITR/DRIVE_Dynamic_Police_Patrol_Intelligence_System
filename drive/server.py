@@ -41,8 +41,10 @@ class SlidingWindowRateLimiter:
     def __init__(self, max_requests=120, window_seconds=60, *, max_clients=2048):
         if isinstance(max_requests, bool) or not isinstance(max_requests, int) or max_requests < 1:
             raise ValueError("max_requests must be a positive integer.")
-        if isinstance(window_seconds, bool) or not isinstance(window_seconds, (int, float)) or window_seconds <= 0:
-            raise ValueError("window_seconds must be positive.")
+        if isinstance(window_seconds, bool) or not isinstance(window_seconds, (int, float)) or not math.isfinite(window_seconds) or window_seconds <= 0:
+            raise ValueError("window_seconds must be a finite positive number.")
+        if isinstance(max_clients, bool) or not isinstance(max_clients, int) or max_clients < 1:
+            raise ValueError("max_clients must be a positive integer.")
         self.max_requests = max_requests
         self.window_seconds = float(window_seconds)
         self.max_clients = max_clients
@@ -80,14 +82,15 @@ class SlidingWindowRateLimiter:
 class BoundedThreadingHTTPServer(ThreadingHTTPServer):
     """Threaded HTTP server with a hard cap on concurrently handled sockets."""
 
-    daemon_threads = True
+    daemon_threads = False
+    block_on_close = True
     request_queue_size = 64
 
     def __init__(self, server_address, request_handler, *, max_workers=32, request_timeout=10):
         if isinstance(max_workers, bool) or not isinstance(max_workers, int) or not 1 <= max_workers <= 256:
             raise ValueError("max_workers must be an integer between 1 and 256.")
-        if isinstance(request_timeout, bool) or not isinstance(request_timeout, (int, float)) or request_timeout <= 0:
-            raise ValueError("request_timeout must be positive.")
+        if isinstance(request_timeout, bool) or not isinstance(request_timeout, (int, float)) or not math.isfinite(request_timeout) or request_timeout <= 0:
+            raise ValueError("request_timeout must be a finite positive number.")
         self._worker_slots = threading.BoundedSemaphore(max_workers)
         self.request_timeout = float(request_timeout)
         super().__init__(server_address, request_handler)
