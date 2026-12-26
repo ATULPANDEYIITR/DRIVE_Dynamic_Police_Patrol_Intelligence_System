@@ -13,6 +13,12 @@ Please report security issues through GitHub's private vulnerability reporting f
 - Python standard-library runtime with no third-party application dependencies.
 - Loopback-only server binding by default.
 - Explicit opt-in required for remote binding.
+- Single configured administrator with PBKDF2-SHA256 password hash; no default credential.
+- Bounded server-side sessions, idle expiry, session revocation and SHA-256 token-digest storage.
+- HttpOnly, SameSite=Strict session cookies; Secure cookies in the TLS profile.
+- One-use pre-login tokens, CSRF request headers and optional exact HTTPS Origin validation.
+- Protected application APIs, generic credential errors and per-client login throttling.
+- Docker Compose requires a configured administrator password hash.
 - Same-origin API, no permissive CORS policy, 16 KiB request-body limit, strict route allowlist and content-length framing validation.
 - Configurable per-client POST rate limits, bounded request worker pool and socket timeouts.
 - Random request IDs and structured response logs that exclude query strings, request bodies, cookies and client IP addresses.
@@ -24,4 +30,4 @@ Please report security issues through GitHub's private vulnerability reporting f
 
 ## Deployment warning
 
-The included demo has no built-in authentication or authorization. Rate limiting and worker caps do not replace access control. Keep it on loopback or behind a separately managed VPN/authenticated access gateway with TLS at the boundary. Do not expose it directly to the public internet, connect it to live systems, or use it to make operational decisions. A real-world adaptation would require a separate security architecture, legal authority review, privacy and human-rights impact assessment, independent validation and a human accountability process.
+The local Python development mode remains unauthenticated only when bound to loopback and no administrator hash is configured. Docker Compose requires a password hash and protects application APIs with the administrator session. The optional Caddy profile terminates HTTPS, sets Secure session cookies and configures same-origin checks. This is single-administrator access control, not multi-user RBAC or enterprise SSO. Rate limiting and worker caps do not replace TLS or access control. Do not expose the direct HTTP server publicly, connect it to live systems, or use it to make operational decisions. A real-world adaptation would require a separate security architecture, legal authority review, privacy and human-rights impact assessment, independent validation and a human accountability process.
